@@ -1,0 +1,117 @@
+"""Release checks for the two self-contained, offline SB3 archives."""
+
+import hashlib
+import json
+import re
+import zipfile
+from pathlib import Path
+
+
+def scan(name, raw):
+    patterns = [
+        rb"/Users/",
+        rb"/home/",
+        rb"[A-Za-z]:\\Users",
+        rb"@(?:gmail|outlook|icloud)\.",
+        rb"gh[pousr]_[A-Za-z0-9]{20,}",
+        rb"github_pat_[A-Za-z0-9_]{20,}",
+        rb"-----BEGIN [A-Z ]*PRIVATE KEY",
+        rb"sk-[a-zA-Z0-9_-]{28,}",
+        rb"AKIA[A-Z0-9]{16}",
+    ]
+    for p in patterns:
+        if re.search(p, raw, re.I):
+            raise ValueError(f"Review {name} for sensitive metadata")
+
+
+for path in Path(".").iterdir():
+    if path.is_file() and path.suffix != ".sb3" and path.name != "audit.py":
+        scan(path.name, path.read_bytes())
+for label in ["Mini Airways.sb3", "Mini Airways - Clones.sb3"]:
+    with zipfile.ZipFile(label) as z:
+        assert z.testzip() is None
+        raw = z.read("project.json")
+        scan(label, raw)
+        assert len(raw) < 5000000
+        p = json.loads(raw)
+        pool = "Clones" in label
+        assert p["extensions"] == ([] if pool else ["pen"])
+        assert not p["monitors"]
+        expected = {"project.json"}
+        ids = set()
+        largest = 0
+        for target in p["targets"]:
+            assert all(len(v) == 2 and v[1] == 0 for v in target["variables"].values())
+            assert all(
+                not v[1] or k in ("LChartX", "LChartY", "LUnlock")
+                for k, v in target["lists"].items()
+            )
+            for art in target["costumes"] + target["sounds"]:
+                filename = art["md5ext"]
+                expected.add(filename)
+                content = z.read(filename)
+                largest = max(largest, len(content))
+                assert len(content) < 10000000
+                assert (
+                    hashlib.md5(content).hexdigest()
+                    == art["assetId"]
+                    == filename.split(".")[0]
+                )
+                if filename.endswith(".png"):
+                    assert not any(
+                        t in content for t in (b"eXIf", b"iTXt", b"tEXt", b"zTXt")
+                    )
+                else:
+                    assert filename.endswith(".wav") and b"LIST" not in content
+            blocks = target["blocks"]
+            assert ids.isdisjoint(blocks)
+            ids.update(blocks)
+            roots = [k for k, v in blocks.items() if v["topLevel"]]
+            seen = set()
+
+            def visit(k, parent):
+                b = blocks[k]
+                assert k not in seen and b["parent"] == parent
+                seen.add(k)
+                op = b["opcode"]
+                assert op.split("_")[0] in (
+                    "looks",
+                    "motion",
+                    "sound",
+                    "operator",
+                    "event",
+                    "data",
+                    "procedures",
+                    "sensing",
+                    "control",
+                    "pen",
+                )
+                assert op not in (
+                    "sensing_username",
+                    "sensing_askandwait",
+                    "sensing_answer",
+                )
+                if pool:
+                    assert not op.startswith("pen_")
+                if b["next"]:
+                    visit(b["next"], k)
+                for arg in b["inputs"].values():
+                    for piece in arg[1:]:
+                        if isinstance(piece, str):
+                            visit(piece, k)
+
+            for k in roots:
+                visit(k, None)
+            assert len(seen) == len(blocks)
+        assert expected == set(z.namelist()) and len(expected) == len(z.namelist())
+        print(
+            label,
+            len(ids),
+            "blocks",
+            len(raw),
+            "JSON bytes",
+            largest,
+            "largest asset",
+            len(expected) - 1,
+            "unique assets",
+        )

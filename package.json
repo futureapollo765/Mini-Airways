@@ -1,0 +1,13 @@
+{
+  "name": "mini-airways-scratch",
+  "private": true,
+  "scripts": {
+    "build": "python3 build.py && python3 build.py --clones",
+    "test": "node test.js && node test.js 'Mini Airways - Clones.sb3'"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "scratch-storage": "6.2.1",
+    "scratch-vm": "5.0.300"
+  }
+}

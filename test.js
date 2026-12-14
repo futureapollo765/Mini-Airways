@@ -1,0 +1,385 @@
+const VM = require("scratch-vm"),
+  fs = require("fs"),
+  assert = require("node:assert/strict");
+const vm = new VM(),
+  rt = vm.runtime;
+async function run() {
+  vm.attachStorage(new (require("scratch-storage").ScratchStorage)());
+  await vm.loadProject(fs.readFileSync(process.argv[2] || "Mini Airways.sb3"));
+  const cloned = !!rt.targets.find((t) => t.getName() === "Costume pool");
+  const fields = { ...rt.targets[0].variables, ...rt.targets[1].variables };
+  const s = rt.targets[1],
+    v = new Proxy(
+      {},
+      {
+        get: (_, k) => (fields["V" + k] || fields["L" + k]).value,
+        set: (_, k, x) => {
+          (fields["V" + k] || fields["L" + k]).value = x;
+          return true;
+        },
+      },
+    );
+  const seq = rt.sequencer,
+    stepThread = seq.stepThread.bind(seq);
+  seq.stepThread = (thread) => {
+    stepThread(thread);
+    rt.requestRedraw();
+  };
+  let peak = 0,
+    time = 0;
+  rt.currentStepTime = 1000 / 30;
+  rt.ioDevices.clock.projectTimer = () => time;
+  function tick(dt = 0.04) {
+    time += dt;
+    rt._step();
+    if (cloned) {
+      peak = Math.max(peak, +v.used);
+      assert(v.used <= 160);
+    }
+  }
+  function mouse(x, y, isDown) {
+    vm.postIOData("mouse", {
+      x: x + 240,
+      y: 180 - y,
+      isDown,
+      canvasWidth: 480,
+      canvasHeight: 360,
+    });
+    tick();
+  }
+  function click(x, y, u = x, w = y) {
+    mouse(x, y, true);
+    mouse(u, w, false);
+  }
+  vm.greenFlag();
+  for (let warm = 0; warm < 10; warm++) tick();
+  console.log(
+    "targets",
+    rt.targets.length,
+    "used",
+    rt.getTargetForStage().variables.Vused?.value,
+  );
+  const eq = (a, b, label = "") =>
+    assert.equal(+a, +b, label + " expected " + b + " got " + a);
+  const mode = (b) => eq(v.mode, b, "screen");
+  const sum = (a) => a.reduce((x, y) => x + Number(y), 0);
+  const network = () => {
+    let gates = Array(8).fill(0),
+      planes = 0;
+    for (let i = 0; i < v.active; i++) {
+      let a = +v.From[i],
+        b = +v.To[i];
+      if (a) {
+        assert(a !== b && b > 0);
+        planes++;
+        if (!+v.Partner[i] || v.Partner[i] > i + 1) {
+          gates[a - 1]++;
+          gates[b - 1]++;
+        }
+        if (+v.Partner[i]) eq(v.Partner[v.Partner[i] - 1], i + 1);
+      }
+      eq(sum(v.Cargo.slice(i * 8, i * 8 + 8)), v.Load[i], "manifest");
+      assert(+v.Load[i] <= +v.Seats[i]);
+    }
+    gates.forEach((count, i) => {
+      eq(count, v.Gates[i], "gates");
+      assert(count <= v.Limit[i]);
+      eq(v.Waiting[i], sum(v.Queue.slice(i * 8, i * 8 + 8)), "queue total");
+    });
+    eq(v.links + sum(gates) / 2, v.total, "route permits");
+    return planes;
+  };
+  const pos = (i) => [+v.X[i - 1], +v.Y[i - 1]];
+  const link = (a, b) => click(...pos(a), ...pos(b));
+  const route = (a, b) => click(...pos(a).map((x, i) => (x + pos(b)[i]) / 2));
+  const start = () => {
+    click(-69, -77);
+    mode(1);
+  };
+  const reset = () => {
+    vm.greenFlag();
+    for (let warm = 0; warm < 10; warm++) tick();
+    mode(10);
+    click(0, 3);
+    mode(0);
+    start();
+  };
+  const step = (n) => {
+    for (let i = 0; i < n; i++) tick(0.145);
+  };
+  const until = (f, n = 1500) => {
+    for (let i = 0; i < n && !f(); i++) tick(0.145);
+    assert(f(), "timeout at " + v.elapsed + " screen " + v.mode);
+  };
+  mode(10);
+  click(0, -91);
+  mode(12);
+  click(0, -104);
+  mode(10);
+  click(0, -44);
+  mode(11);
+  click(117, -53);
+  eq(v.reduced, 1);
+  click(117, -53);
+  eq(v.reduced, 0);
+  click(117, 31);
+  eq(v.labels, 0);
+  click(117, 31);
+  click(117, -11);
+  eq(v.sound, 0);
+  click(117, -11);
+  click(0, -104);
+  mode(10);
+  click(0, 3);
+  mode(0);
+  click(-151, 125);
+  mode(10);
+  click(0, 3);
+  mode(0);
+  click(147, -9);
+  eq(v.region, 2);
+  click(-69, -77);
+  mode(0);
+  eq(v.message, 8);
+  click(-147, -9);
+  start();
+  eq(v.ports, 2);
+  eq(v.fleet, 4);
+  eq(v.links, 4);
+  click(108, 160);
+  eq(v.paused, 1);
+  let t = v.elapsed;
+  step(3);
+  eq(t, v.elapsed);
+  click(191, -159);
+  mode(5);
+  click(0, -104);
+  mode(1);
+  click(...pos(1));
+  mode(2);
+  click(-120, -62);
+  click(...pos(2));
+  eq(network(), 1);
+  link(2, 1);
+  eq(network(), 1);
+  eq(v.message, 2);
+  click(204, 160);
+  mode(6);
+  click(-120, -39);
+  eq(v.labels, 0);
+  click(0, -39);
+  eq(v.sound, 0);
+  click(120, -39);
+  mode(9);
+  click(-138, 48);
+  mode(3);
+  click(-120, -104);
+  eq(network(), 2);
+  eq(v.links, 3);
+  route(1, 2);
+  mode(3);
+  click(120, -104);
+  eq(v.Change[1], -2);
+  click(108, 160);
+  click(155, 160);
+  eq(v.speed, 3);
+  until(() => v.score > 0);
+  eq(network(), 1);
+  eq(v.fleet, 3);
+  until(() => v.ports == 3);
+  route(1, 2);
+  mode(3);
+  click(0, -62);
+  eq(v.reroute, 1);
+  click(...pos(3));
+  eq(v.Change[0], 3);
+  until(() => v.To[0] == 3);
+  network();
+  route(v.From[0], 3);
+  mode(3);
+  click(120, -62);
+  until(() => v.fleet == 4);
+  eq(network(), 0);
+  console.log("OK controls, links, recall, reroute, close");
+  reset();
+  v.ports = 3;
+  v.spawn = 999;
+  v.nextPort = 999;
+  v.Queue[2] = 7;
+  v.Waiting[0] = 10;
+  link(1, 2);
+  link(2, 3);
+  eq(v.Next[2], 2);
+  click(155, 160);
+  until(() => v.score == 13);
+  eq(v.deliveredVia, 7);
+  eq(sum(v.Waiting) + sum(v.Load), 0);
+  network();
+  console.log("OK two-leg transfers, no duplicate deliveries");
+  reset();
+  click(155, 160);
+  until(() => v.mode == 4);
+  eq(v.week, 2);
+  eq(v.fleet, 6);
+  eq(v.links, 6);
+  click(-89, -64);
+  eq(v.halls, 1);
+  click(...pos(1));
+  click(0, -62);
+  eq(v.Capacity[0], 90);
+  until(() => v.mode == 7);
+  assert(v.warning > 20);
+  let initial = v.initial;
+  click(-60, -90);
+  mode(1);
+  eq(v.initial, initial);
+  eq(v.score, 0);
+  eq(v.fleet, 4);
+  console.log("OK weekly support, expansion, loss, replay");
+  for (let [x, y, key] of [
+    [-89, 18, "fleet"],
+    [89, 18, "permits"],
+    [89, -64, "kits"],
+  ]) {
+    v.mode = 4;
+    let n = v[key];
+    click(x, y);
+    eq(v[key], +n + 1);
+  }
+  click(...pos(1));
+  click(120, -62);
+  eq(v.Limit[0], 4);
+  link(1, 2);
+  route(1, 2);
+  click(-120, -62);
+  eq(v.Seats[0], 36);
+  v.pickup = 1;
+  v.dropoff = 2;
+  v.charter = 65;
+  until(() => v.charters == 1);
+  eq(v.kits, 1);
+  click(204, 160);
+  click(60, -90);
+  mode(10);
+  click(0, 3);
+  mode(0);
+  click(138, -117);
+  mode(8);
+  eq(v.High, v.score);
+  click(0, -104);
+  click(95, -77);
+  mode(1);
+  eq(v.daily, 1);
+  let daySeed = v.initial;
+  click(204, 160);
+  click(60, -90);
+  click(0, 3);
+  click(95, -77);
+  eq(v.initial, daySeed);
+  console.log("OK bonuses, charter, logbook, daily seed");
+  for (let i = 1; i <= 8; i++) {
+    vm.greenFlag();
+    for (let warm = 0; warm < 10; warm++) tick();
+    click(0, 3);
+    v.career = 18000;
+    for (let j = 1; j < i; j++) click(147, -9);
+    start();
+    eq(v.region, i);
+    v.ports = 8;
+    v.fleet = 20;
+    v.links = 20;
+    v.total = 20;
+    v.spawn = 999;
+    for (let j = 1; j <= 8; j++) link(j, (j % 8) + 1);
+    eq(network(), 8);
+    assert(v.Next.every((x, j) => j % 9 === 0 || +x > 0));
+    link(1, 3);
+    link(1, 4);
+    eq(v.message, 4);
+    network();
+  }
+  console.log("OK all charts, shortest paths, gate rejection");
+  reset();
+  click(155, 160);
+  v.seed = 314159;
+  let seen = 0;
+  for (let i = 0; i < 2400; i++) {
+    if (+v.mode === 4) click(89, -64);
+    if (+v.mode === 7) break;
+    if (seen < v.ports) {
+      click(108, 160);
+      for (let j = seen + 1; j <= v.ports; j++) if (j > 1) link(j - 1, j);
+      seen = +v.ports;
+      click(108, 160);
+    }
+    tick(0.145);
+    eq(
+      v.generated,
+      sum(v.Waiting) + sum(v.Load) + Number(v.score),
+      "passenger conservation",
+    );
+    if (i % 20 === 0) network();
+  }
+  console.log(
+    "Endurance",
+    v.week,
+    v.ports,
+    v.score,
+    v.deliveredVia,
+    v.generated,
+    sum(v.Waiting) + sum(v.Load) + Number(v.score),
+  );
+  assert(+v.ports === 8);
+  eq(v.score, 464);
+  eq(v.deliveredVia, 208);
+  eq(v.generated, 865);
+  reset();
+  v.ports = 8;
+  v.fleet = 40;
+  v.links = 20;
+  v.total = 20;
+  click(108, 160);
+  for (let i = 0; i < 8; i++) v.Limit[i] = 5;
+  for (let a = 1; a <= 8; a++)
+    for (let b = a + 1; b <= 8; b++)
+      if (b - a !== 1 && b - a !== 7) {
+        link(a, b);
+        v.service = v.active;
+        v.mode = 3;
+        click(-120, -104);
+      }
+  eq(network(), 40);
+  for (let i = 0; i < 40; i++) v.Progress[i] = 1;
+  tick();
+  tick();
+  if (cloned) {
+    const live = rt.targets.filter(
+      (t) => t.getName() === "Costume pool" && t.visible,
+    );
+    eq(live.length, v.used);
+    for (const t of live)
+      assert.equal(
+        t.getCostumes()[t.currentCostume].name,
+        v.Image[t.variables.Videntity.value - 1],
+      );
+    console.log("Peak visible costumes", peak);
+  }
+  vm.greenFlag();
+  step(12);
+  eq(rt.targets.length, cloned ? 172 : 11);
+  mode(10);
+  console.log("OK 40 aircraft, green-flag cleanup");
+  vm.stopAll();
+  const archive = await vm.saveProjectSb3();
+  const restored = new VM();
+  restored.attachStorage(new (require("scratch-storage").ScratchStorage)());
+  await restored.loadProject(await archive.arrayBuffer());
+  assert.equal(restored.runtime.targets.length, cloned ? 4 : 3);
+  console.log("OK standard VM save and reload");
+}
+run()
+  .then(() => process.exit(0))
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });

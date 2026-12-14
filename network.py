@@ -1,0 +1,1206 @@
+# Source for Dispatch. Each function becomes a Scratch custom block.
+# Lists are one-based. The green flag starts a local career.
+def start():
+    hide()
+    lift()
+    reduced = 0
+    previous = -1
+    previousRegion = 0
+
+    pressScale = 100
+    pressVelocity = 0
+    toastY = -26
+    toastVelocity = 0
+    notice = -1
+    pulse = 0
+    career = 0
+    best = 0
+    High = 0
+    second = 0
+    third = 0
+    labels = 1
+    sound = 1
+    replay = 0
+    messageTime = 0
+    reset_badges()
+    region = 1
+    mode = 10
+    held = 0
+    captured = 0
+    keyheld = 0
+    last = clock
+    while True:
+        frame()
+
+
+def frame():
+    dt = clock - last
+    last = clock
+    if dt > 0.15:
+        dt = 0.15
+    if dt < 0:
+        dt = 0
+    realTime = dt
+    if messageTime > 0:
+        messageTime = messageTime - dt
+    if space():
+        if keyheld == 0 and mode == 1:
+            paused = 1 - paused
+        keyheld = 1
+    else:
+        keyheld = 0
+    if down:
+        if held == 0:
+            aimed = chosen
+            held = 1
+            if mode == 1:
+                hit_test()
+                if chosen == 0:
+                    chosen = hit
+    else:
+        if captured > 0 and mode == 1:
+            if (held == 0 and chosen == 0) or (held == 1 and aimed == 0):
+                chosen = captured
+            held = 1
+        captured = 0
+        if held == 1:
+            held = 0
+            release()
+    if mode == 1 and paused == 0 and reroute == 0:
+        dt = dt * speed
+        simulate()
+    motion()
+    draw()
+
+
+def begin():
+    clear(Growth)
+    clear(Partner)
+    clear(Connecting)
+    clear(Transit)
+    clear(X)
+    clear(Y)
+    clear(Waiting)
+    clear(Capacity)
+    clear(Gates)
+    clear(Limit)
+    clear(Alarm)
+    clear(Queue)
+    clear(Cargo)
+    clear(From)
+    clear(To)
+    clear(Load)
+    clear(Seats)
+    clear(Progress)
+    clear(Duration)
+    clear(Change)
+    clear(Cost)
+    clear(Next)
+    i = 0
+    for _ in range(8):
+        i += 1
+        append(X, ChartX[(region - 1) * 8 + i])
+        append(Y, ChartY[(region - 1) * 8 + i])
+        append(Waiting, 0)
+        append(Capacity, 60)
+        append(Gates, 0)
+        append(Limit, 3)
+        append(Alarm, 0)
+    for _ in range(64):
+        append(Connecting, 0)
+        append(Queue, 0)
+        append(Cost, 9999)
+        append(Next, 0)
+    for _ in range(40):
+        append(Partner, 0)
+        append(Growth, 1)
+        append(From, 0)
+        append(To, 0)
+        append(Load, 0)
+        append(Seats, 24)
+        append(Progress, 0)
+        append(Duration, 0)
+        append(Change, 0)
+        for _ in range(8):
+            append(Transit, 0)
+            append(Cargo, 0)
+    mode = 1
+    ports = 2
+    fleet = 4
+    links = 4
+    total = 4
+    kits = 0
+    halls = 0
+    permits = 0
+    week = 1
+    day = 1
+    elapsed = 0
+    nextDay = 14
+    nextPort = 14
+    spawn = 1
+    seed = rand(1, 99999)
+    if daily == 1:
+        seed = floor(today) + 1
+    if replay == 1:
+        seed = initial
+        replay = 0
+    initial = seed
+    deliveredVia = 0
+    charters = 0
+    charter = 0
+    storm = 0
+    curfew = 0
+    score = 0
+    speed = 1
+    opening = 0
+    pulse = 0
+    paused = 0
+    chosen = 0
+    reroute = 0
+    message = 0
+    messageTime = 10
+    warning = 0
+    generated = 6
+    active = 0
+    dirty = 0
+    Queue[2] = 3
+    Queue[9] = 3
+    Waiting[1] = 3
+    Waiting[2] = 3
+
+
+def hit_test():
+    hit = 0
+    near = 26 * 26
+    h = 0
+    for _ in range(ports):
+        h += 1
+        dx = mx - X[h]
+        dy = my - Y[h]
+        if dx * dx + dy * dy < near:
+            hit = h
+            near = dx * dx + dy * dy
+
+
+def release():
+    screen = mode
+    if screen == 10 and abs(mx) < 107:
+        if abs(my - 3) < 20:
+            mode = 0
+        if abs(my + 44) < 20:
+            mode = 11
+        if abs(my + 91) < 20:
+            mode = 12
+    if screen == 11 and abs(mx) < 156:
+        if abs(my - 31) < 18:
+            labels = 1 - labels
+        if abs(my + 11) < 18:
+            sound = 1 - sound
+            chime()
+        if abs(my + 53) < 18:
+            reduced = 1 - reduced
+    if (screen == 11 or screen == 12) and abs(mx) < 57 and abs(my + 104) < 17:
+        mode = 10
+    if screen == 0 and abs(mx + 151) < 33 and abs(my - 125) < 12:
+        mode = 10
+    if screen == 8 and abs(my + 104) < 17 and abs(mx) < 57:
+        mode = 0
+    if screen == 9:
+        if abs(my + 104) < 17 and abs(mx) < 57:
+            mode = 6
+        else:
+            selecting = 1
+            directory()
+            selecting = 0
+    if screen == 0:
+        if abs(my + 117) < 12 and abs(mx - 138) < 34:
+            mode = 8
+        if abs(my + 9) < 37 and abs(mx) > 100 and abs(mx) < 174:
+            if mx > 0:
+                region = region % 8 + 1
+            else:
+                region = (region + 6) % 8 + 1
+        if abs(my + 77) < 17:
+            if abs(mx - 95) < 59:
+                daily = 1
+                region = floor(today) % 8 + 1
+                begin()
+            if abs(mx + 69) < 83:
+                if not career < Unlock[region]:
+                    daily = 0
+                    begin()
+                else:
+                    message = 8
+                    messageTime = 3
+    if screen == 1:
+        chart_input()
+    if screen == 2:
+        if abs(my + 104) < 17 and abs(mx) < 57:
+            mode = 1
+        if abs(my + 62) < 17:
+            if abs(mx + 120) < 57:
+                chosen = terminal
+                mode = 1
+            if abs(mx) < 57:
+                message = 6
+                if halls > 0 and Capacity[terminal] < 150:
+                    halls += -1
+                    Capacity[terminal] = Capacity[terminal] + 30
+                    message = 11
+                mode = 1
+                messageTime = 3
+            if abs(mx - 120) < 57:
+                message = 6
+                if permits > 0 and Limit[terminal] < 5:
+                    permits += -1
+                    Limit[terminal] = Limit[terminal] + 1
+                    message = 11
+                mode = 1
+                messageTime = 3
+    if screen == 6 and abs(my - 4) < 12 and abs(mx - 103) < 64:
+        reduced = 1 - reduced
+    if screen == 6 and abs(my + 39) < 17:
+        if abs(mx + 120) < 57:
+            labels = 1 - labels
+        if abs(mx) < 57:
+            sound = 1 - sound
+        if abs(mx - 120) < 57:
+            mode = 9
+    if screen == 3:
+        if abs(my + 104) < 17 and abs(mx + 120) < 57:
+            add_plane()
+        if abs(my + 104) < 17 and abs(mx - 120) < 57:
+            if Partner[service] > 0 and Change[service] == 0:
+                Change[Partner[service]] = -2
+                message = 9
+                messageTime = 3
+            mode = 1
+        if abs(my + 104) < 17 and abs(mx) < 57:
+            mode = 1
+        if abs(my + 62) < 17:
+            if abs(mx + 120) < 57:
+                message = 6
+                if kits > 0 and Seats[service] < 48:
+                    Seats[service] = Seats[service] + 12
+                    kits += -1
+                    message = 11
+                messageTime = 3
+                mode = 1
+            if abs(mx) < 57:
+                if Partner[service] == 0 and Change[service] == 0:
+                    chosen = To[service]
+                    reroute = service
+                else:
+                    message = 14
+                    messageTime = 3
+                mode = 1
+            if abs(mx - 120) < 57:
+                if Partner[service] > 0:
+                    Change[Partner[service]] = -1
+                Change[service] = -1
+                message = 9
+                messageTime = 4
+                mode = 1
+    if screen == 4:
+        if abs(abs(mx) - 89) < 83 and abs(my - 18) < 36:
+            if mx < 0:
+                fleet += 1
+            else:
+                permits += 1
+            mode = 1
+        if abs(abs(mx) - 89) < 83 and abs(my + 64) < 36:
+            if mx < 0:
+                halls += 1
+            else:
+                kits += 1
+            mode = 1
+    if screen == 5 and abs(my + 104) < 17 and abs(mx) < 57:
+        mode = 1
+    if (screen == 6 or screen == 7) and abs(my + 90) < 17:
+        if abs(mx - 60) < 57:
+            if screen == 6:
+                record()
+            mode = 10
+            messageTime = 0
+        if abs(mx + 60) < 57:
+            if screen == 7:
+                replay = 1
+                begin()
+            else:
+                mode = 1
+
+
+def chart_input():
+    hit_test()
+    if my > 140:
+        chosen = 0
+        reroute = 0
+        if abs(mx - 108) < 22:
+            paused = 1 - paused
+        if abs(mx - 155) < 22:
+            speed = 4 - speed
+        if abs(mx - 204) < 22:
+            mode = 6
+    else:
+        if my < -138:
+            chosen = 0
+            reroute = 0
+            if abs(mx - 191) < 35:
+                mode = 5
+        else:
+            if chosen > 0:
+                if hit > 0:
+                    if hit == chosen:
+                        if reroute == 0:
+                            terminal = hit
+                            mode = 2
+                    else:
+                        connect()
+                chosen = 0
+                reroute = 0
+            else:
+                if hit > 0:
+                    terminal = hit
+                    mode = 2
+                else:
+                    r = 0
+                    near = 15 * 15
+                    for _ in range(active):
+                        r += 1
+                        if From[r] > 0:
+                            dx = (X[From[r]] + X[To[r]]) / 2 - mx
+                            dy = (Y[From[r]] + Y[To[r]]) / 2 - my
+                            if dx * dx + dy * dy < near:
+                                service = r
+                                mode = 3
+                                near = dx * dx + dy * dy
+
+
+def connect():
+    messageTime = 3
+    message = 11
+    slot = 0
+    r = 0
+    for _ in range(active):
+        r += 1
+        if From[r] == 0:
+            slot = r
+        if (From[r] == hit and To[r] == chosen) or (From[r] == chosen and To[r] == hit):
+            message = 2
+    if not (Gates[hit] < Limit[hit]) or (
+        reroute == 0 and not (Gates[chosen] < Limit[chosen])
+    ):
+        message = 4
+    if reroute == 0 and (fleet < 1 or links < 1):
+        message = 3
+    if message == 11:
+        if reroute > 0:
+            Change[reroute] = hit
+        else:
+            if slot == 0:
+                active += 1
+                slot = active
+            Badges[1] = 1
+            chime()
+            fleet += -1
+            links += -1
+            From[slot] = chosen
+            To[slot] = hit
+            Gates[chosen] = Gates[chosen] + 1
+            Gates[hit] = Gates[hit] + 1
+            r = slot
+            measure()
+            Change[r] = 0
+            Growth[r] = 0
+            Progress[r] = -1
+            dirty = 1
+            messageTime = 0
+
+
+def measure():
+    dx = X[To[r]] - X[From[r]]
+    dy = Y[To[r]] - Y[From[r]]
+    Duration[r] = sqrt(dx * dx + dy * dy) / 17
+
+
+def plan():
+    # Weighted all-pairs shortest paths with a turnaround cost.
+    i = 0
+    for _ in range(64):
+        i += 1
+        Cost[i] = 9999
+        Next[i] = 0
+    i = 0
+    for _ in range(active):
+        i += 1
+        if From[i] > 0:
+            u = (From[i] - 1) * 8 + To[i]
+            v = (To[i] - 1) * 8 + From[i]
+            Cost[u] = Duration[i] + 1
+            Cost[v] = Duration[i] + 1
+            Next[u] = To[i]
+            Next[v] = From[i]
+    k = 0
+    for _ in range(ports):
+        k += 1
+        i = 0
+        for _ in range(ports):
+            i += 1
+            u = (i - 1) * 8 + k
+            if Cost[u] < 9999 and not i == k:
+                j = 0
+                for _ in range(ports):
+                    j += 1
+                    v = (k - 1) * 8 + j
+                    w = (i - 1) * 8 + j
+                    if not i == j and Cost[u] + Cost[v] < Cost[w]:
+                        Cost[w] = Cost[u] + Cost[v]
+                        Next[w] = Next[u]
+    dirty = 0
+
+
+def board():
+    origin = From[r]
+    j = 0
+    for _ in range(ports):
+        j += 1
+        q = (origin - 1) * 8 + j
+        if Next[q] == To[r] and Queue[q] > 0:
+            count = Queue[q]
+            if count > Seats[r] - Load[r]:
+                count = Seats[r] - Load[r]
+            c = (r - 1) * 8 + j
+            via = Connecting[q]
+            if via > count:
+                via = count
+            Transit[c] = via
+            Connecting[q] = Connecting[q] - via
+            Cargo[c] = count
+            Load[r] = Load[r] + count
+            Queue[q] = Queue[q] - count
+            Waiting[origin] = Waiting[origin] - count
+
+
+def land():
+    origin = From[r]
+    dest = To[r]
+    j = 0
+    for _ in range(ports):
+        j += 1
+        c = (r - 1) * 8 + j
+        if Cargo[c] > 0:
+            if j == dest:
+                deliveredVia += Transit[c]
+                if deliveredVia > 0:
+                    Badges[2] = 1
+                score += Cargo[c]
+                if score > 999:
+                    Badges[4] = 1
+                career += Cargo[c]
+                if score > best:
+                    best = score
+            else:
+                q = (dest - 1) * 8 + j
+                Connecting[q] = Connecting[q] + Cargo[c]
+                Queue[q] = Queue[q] + Cargo[c]
+                Waiting[dest] = Waiting[dest] + Cargo[c]
+            Transit[c] = 0
+            Cargo[c] = 0
+    if charter > 0 and origin == pickup and dest == dropoff and Load[r] > 0:
+        charters += 1
+        kits += 1
+        charter = 0
+        Badges[3] = 1
+        chime()
+        message = 15
+        messageTime = 4
+    Load[r] = 0
+    Progress[r] = -1
+    From[r] = dest
+    To[r] = origin
+    if Change[r] < 0:
+        From[r] = 0
+        To[r] = 0
+        if Partner[r] > 0:
+            Partner[Partner[r]] = 0
+            Partner[r] = 0
+        else:
+            Gates[origin] = Gates[origin] - 1
+            Gates[dest] = Gates[dest] - 1
+            links += 1
+        fleet += 1
+        kits += (Seats[r] - 24) / 12
+        Seats[r] = 24
+        dirty = 1
+    if Change[r] > 0:
+        target = Change[r]
+        ok = 1
+        i = 0
+        for _ in range(active):
+            i += 1
+            if (From[i] == dest and To[i] == target) or (
+                From[i] == target and To[i] == dest
+            ):
+                ok = 0
+        if ok == 1 and Gates[target] < Limit[target]:
+            Gates[origin] = Gates[origin] - 1
+            Gates[target] = Gates[target] + 1
+            To[r] = target
+            measure()
+            Growth[r] = 0
+            dirty = 1
+        else:
+            message = 4
+            messageTime = 3
+    Change[r] = 0
+
+
+def simulate():
+    elapsed += dt
+    if charter > 0:
+        charter = charter - dt
+        if not charter > 0:
+            message = 16
+            messageTime = 3
+    if elapsed > nextDay:
+        day += 1
+        nextDay += 14
+        storm = 0
+        curfew = 0
+        if day == 4 and week > 1:
+            storm = seed % ports + 1
+        if day == 6:
+            curfew = seed % ports + 1
+        if day == 2 and week > 1:
+            pickup = seed % ports + 1
+            dropoff = (pickup + floor(seed / 10) % (ports - 1)) % ports + 1
+            charter = 65
+        if day > 7:
+            day = 1
+            week += 1
+            bonus = 2
+            if week > 5:
+                Badges[6] = 1
+            if week > 6:
+                bonus = 1
+            links += bonus
+            fleet += bonus
+            total += bonus
+            chime()
+            mode = 4
+            chosen = 0
+            reroute = 0
+    if elapsed > nextPort and ports < 8:
+        ports += 1
+        opening = ports
+        pulse = 0
+        if ports == 8:
+            Badges[5] = 1
+        chime()
+        nextPort += 42
+        message = 5
+        messageTime = 4
+    spawn = spawn - dt
+    if spawn < 0:
+        spawn = 1.7 / (1 + (week - 1) * 0.16)
+        if spawn < 0.32:
+            spawn = 0.32
+        generated += ports
+        i = 0
+        for _ in range(ports):
+            i += 1
+            seed = seed * 16807 % 2147483647
+            j = seed % (ports - 1) + 1
+            if not j < i:
+                j += 1
+            q = (i - 1) * 8 + j
+            Queue[q] = Queue[q] + 1
+            Waiting[i] = Waiting[i] + 1
+    if dirty == 1:
+        plan()
+    r = 0
+    for _ in range(active):
+        r += 1
+        if From[r] > 0:
+            advance = dt
+            if From[r] == curfew and Progress[r] < 0:
+                advance = 0
+            if To[r] == storm or From[r] == storm:
+                advance = advance * 0.55
+            if Progress[r] < 0 and not Progress[r] + advance < 0:
+                if dirty == 1:
+                    plan()
+                board()
+            Progress[r] = Progress[r] + advance
+            if Progress[r] > Duration[r]:
+                land()
+    warning = 0
+    i = 0
+    for _ in range(ports):
+        i += 1
+        if Waiting[i] < Capacity[i]:
+            Alarm[i] = 0
+        else:
+            Alarm[i] = Alarm[i] + dt
+            if Alarm[i] > warning:
+                warning = Alarm[i]
+                danger = i
+            if Alarm[i] > 20 and not mode == 7:
+                record()
+                mode = 7
+
+
+def number():
+    # Right-aligned decimal stamps.
+    value = round(value)
+    places = 1
+    divisor = 10
+    for _ in range(6):
+        if not value < divisor:
+            places += 1
+        divisor = divisor * 10
+    for _ in range(places):
+        goto(px, py)
+        wear(join("d", value % 10))
+        stamp()
+        value = floor(value / 10)
+        px += -8
+
+
+def draw():
+    erase()
+    show()
+    zoom = 100
+    alpha = 0
+    offsetY = 0
+    offsetX = 0
+    if mode == 0 or mode > 1:
+        goto(0, 0)
+        wear("base")
+        stamp()
+        zoom = 100 - 4 * spring
+        alpha = 80 * fade
+        if mode == 0:
+            offsetX = slide
+    turn(90)
+    goto(0, 0)
+    if mode == 10:
+        home()
+    if mode == 11:
+        wear("settings")
+        stamp()
+        goto(117, 31)
+        wear(join("switch", labels))
+        stamp()
+        goto(117, -11)
+        wear(join("switch", sound))
+        stamp()
+        goto(117, -53)
+        wear(join("switch", reduced))
+        stamp()
+    if mode == 12:
+        wear("about")
+        stamp()
+    if mode == 8:
+        logbook()
+    if mode == 9:
+        wear("directory")
+        stamp()
+        directory()
+    if mode == 0:
+        wear(join("menu", region))
+        stamp()
+        goto(-151, 125)
+        wear("backHome")
+        stamp()
+        goto(-69, -77)
+        wear("launch")
+        scale = pressScale
+        stamp()
+        scale = 100
+        px = -35
+        py = -117
+        value = career
+        number()
+        px = 90
+        value = best
+        number()
+        if messageTime > 0:
+            goto(0, 48)
+            wear(join("tip", message))
+            stamp()
+    if mode == 1:
+        wear(join("map", region))
+        stamp()
+        airspace()
+        instruments()
+    if mode == 2:
+        terminal_panel()
+    if mode == 3:
+        service_panel()
+    if mode == 4:
+        wear("reward")
+        stamp()
+    if mode == 5:
+        wear("help")
+        stamp()
+    if mode == 6 or mode == 7:
+        if mode == 6:
+            wear("options")
+        else:
+            wear("lost")
+        stamp()
+        if mode == 7:
+            py = 16
+            px = -98
+            value = score
+            number()
+            px = 12
+            value = deliveredVia
+            number()
+            px = 119
+            value = (week - 1) * 7 + day
+            number()
+            goto(-36, -24)
+            wear(join("code", danger))
+            stamp()
+            py = -24
+            px = 106
+            value = charters
+            number()
+        else:
+            goto(103, 4)
+            wear(join("motion", reduced))
+            stamp()
+            px = -72
+            py = 6
+            value = score
+            number()
+            wear("off")
+            if labels == 0:
+                goto(-162, -39)
+                stamp()
+            if sound == 0:
+                goto(-42, -39)
+                stamp()
+    hide()
+
+
+def airspace():
+    width(2)
+    r = 0
+    for _ in range(active):
+        r += 1
+        if From[r] > 0 and (Partner[r] == 0 or Partner[r] > r):
+            a = From[r]
+            b = To[r]
+            if Growth[r] < 1:
+                Growth[r] = Growth[r] + realTime / 0.25
+                if Growth[r] > 1 or reduced == 1:
+                    Growth[r] = 1
+            x1 = X[a]
+            y1 = Y[a]
+            x2 = x1 + (X[b] - x1) * (
+                1 - (1 - Growth[r]) * (1 - Growth[r]) * (1 - Growth[r])
+            )
+            y2 = y1 + (Y[b] - y1) * (
+                1 - (1 - Growth[r]) * (1 - Growth[r]) * (1 - Growth[r])
+            )
+            style = 0
+            if not Change[r] == 0:
+                style = 1
+            line()
+            goto((X[a] + X[b]) / 2, (Y[a] + Y[b]) / 2)
+            wear("flight")
+            stamp()
+    if chosen > 0 and held == 1:
+        x1 = X[chosen]
+        y1 = Y[chosen]
+        x2 = mx
+        y2 = my
+        style = 2
+        line()
+    r = 0
+    for _ in range(active):
+        r += 1
+        if From[r] > 0 and Progress[r] > 0:
+            a = From[r]
+            b = To[r]
+            fraction = Progress[r] / Duration[r]
+            dx = X[b] - X[a]
+            dy = Y[b] - Y[a]
+            angle = 90 - atan(dy / dx)
+            if dx < 0:
+                angle += 180
+            wear("plane")
+            turn(angle)
+            goto(X[a] + dx * fraction, Y[a] + dy * fraction)
+            stamp()
+    turn(90)
+    i = 0
+    for _ in range(ports):
+        i += 1
+        goto(X[i], Y[i])
+        if i == opening and pulse < 1 and reduced == 0:
+            scale = 100 + 100 * pulse
+            alpha = 100 * pulse
+            wear("arrival")
+            stamp()
+            scale = 100
+            alpha = 0
+        if i == storm:
+            wear("storm")
+            stamp()
+        if i == chosen or (abs(mx - X[i]) < 20 and abs(my - Y[i]) < 20):
+            wear("pick")
+            stamp()
+        tint = 0
+        if Waiting[i] > Capacity[i] * 0.7 - 1:
+            tint = 1
+        if Alarm[i] > 0:
+            tint = 2
+        wear(join("port", tint))
+        stamp()
+        px = X[i]
+        py = Y[i]
+        value = Waiting[i]
+        if value > 9:
+            px += 4
+        if value > 99:
+            px += 4
+        number()
+        if labels == 1:
+            goto(X[i], Y[i] + 27)
+            wear(join("code", i))
+            stamp()
+        if i == curfew:
+            goto(X[i] + 18, Y[i] + 14)
+            wear("night")
+            stamp()
+
+
+def instruments():
+    py = 160
+    px = -183
+    value = week
+    number()
+    px = -128
+    value = day
+    number()
+    px = 13
+    value = score
+    number()
+    if paused == 1:
+        goto(108, 160)
+        wear("paused")
+        stamp()
+    if speed == 3:
+        goto(155, 160)
+        wear("fast")
+        stamp()
+    py = -159
+    px = -180
+    value = fleet
+    number()
+    px = -100
+    value = links
+    number()
+    px = -31
+    value = halls
+    number()
+    px = 50
+    value = permits
+    number()
+    px = 128
+    value = kits
+    number()
+    tip = -1
+    if messageTime > 0:
+        tip = message
+    if chosen > 0:
+        tip = 1
+    if reroute > 0:
+        tip = 10
+    if warning > 0:
+        tip = 7
+        py = -124
+        px = 190
+        value = ceiling(20 - warning)
+        number()
+        goto(-183, -124)
+        wear(join("code", danger))
+        stamp()
+    if tip == -1 and charter > 0:
+        goto(0, -124)
+        wear("charter")
+        stamp()
+        goto(-54, -124)
+        wear(join("code", pickup))
+        stamp()
+        goto(4, -124)
+        wear(join("code", dropoff))
+        stamp()
+        py = -124
+        px = 119
+        value = ceiling(charter)
+        number()
+    if tip > -1:
+        notice = tip
+        goal = 0
+    else:
+        goal = -26
+    if reduced == 0:
+        toastVelocity = toastVelocity * 0.48 + (goal - toastY) / 7
+        toastY += toastVelocity
+    else:
+        toastY = goal
+    if notice > -1 and toastY > -25 and not (tip == -1 and charter > 0):
+        goto(0, -124 + toastY)
+        alpha = abs(toastY) * 3
+        wear(join("tip", notice))
+        stamp()
+        alpha = 0
+
+
+def terminal_panel():
+    wear("terminal")
+    stamp()
+    goto(-99, 102)
+    wear(join("code", terminal))
+    stamp()
+    py = 73
+    px = -28
+    value = Waiting[terminal]
+    number()
+    px = 7
+    value = Capacity[terminal]
+    number()
+    px = 80
+    value = Gates[terminal]
+    number()
+    px = 110
+    value = Limit[terminal]
+    number()
+    i = 0
+    for _ in range(ports):
+        i += 1
+        py = 15 - floor((i - 1) / 4) * 25
+        px = -151 + (i - 1) % 4 * 88
+        goto(px, py)
+        wear(join("code", i))
+        stamp()
+        px += 44
+        value = Queue[(terminal - 1) * 8 + i]
+        number()
+
+
+def service_panel():
+    wear("route")
+    stamp()
+    if not Change[service] == 0:
+        goto(0, 73)
+        wear("queued")
+        stamp()
+    if Partner[service] > 0:
+        goto(120, 33)
+        wear("extra")
+        stamp()
+    goto(-44, 33)
+    wear(join("code", From[service]))
+    stamp()
+    goto(44, 33)
+    wear(join("code", To[service]))
+    stamp()
+    py = -25
+    px = -78
+    value = Load[service]
+    number()
+    px = 9
+    value = Seats[service]
+    number()
+    px = 95
+    value = Duration[service]
+    number()
+
+
+def add_plane():
+    mode = 1
+    messageTime = 3
+    message = 6
+    if fleet > 0 and Partner[service] == 0 and Change[service] == 0:
+        slot = 0
+        i = 0
+        for _ in range(active):
+            i += 1
+            if From[i] == 0:
+                slot = i
+        if slot == 0:
+            active += 1
+            slot = active
+        fleet += -1
+        Partner[service] = slot
+        Partner[slot] = service
+        To[slot] = From[service]
+        From[slot] = To[service]
+        Duration[slot] = Duration[service]
+        Progress[slot] = -1
+        Change[slot] = 0
+        message = 11
+        chime()
+
+
+def directory():
+    i = 0
+    index = 0
+    for _ in range(active):
+        i += 1
+        if From[i] > 0 and (Partner[i] == 0 or Partner[i] > i):
+            cx = index % 4 * 92 - 138
+            cy = 48 - floor(index / 4) * 28
+            if (
+                selecting == 1
+                and mode == 9
+                and held == 0
+                and abs(mx - cx) < 44
+                and abs(my - cy) < 12
+            ):
+                service = i
+                mode = 3
+            if mode == 9 and selecting == 0:
+                goto(cx, cy)
+                wear("chip0")
+                stamp()
+                goto(cx - 21, cy)
+                wear(join("code", From[i]))
+                stamp()
+                goto(cx + 21, cy)
+                wear(join("code", To[i]))
+                stamp()
+            index += 1
+
+
+def record():
+    if score > High:
+        third = second
+        second = High
+        High = score
+    else:
+        if score > second:
+            third = second
+            second = score
+        else:
+            if score > third:
+                third = score
+
+
+def logbook():
+    wear("book")
+    stamp()
+    py = 24
+    px = -99
+    value = High
+    number()
+    px = 11
+    value = second
+    number()
+    px = 121
+    value = third
+    number()
+    i = 0
+    for _ in range(6):
+        if Badges[i + 1] == 1:
+            goto(i % 3 * 118 - 118, -25 - floor(i / 3) * 34)
+            wear("badge")
+            stamp()
+        i += 1
+
+
+def chime():
+    if sound == 1:
+        play()
+
+
+def motion():
+    # Persistent velocity is relative to the layout, never the drawn position.
+    if not previous == mode or not previousRegion == region:
+        spring = 1
+        velocity = 0
+        fade = 1
+        slide = 0
+        if previous == 0 and mode == 0:
+            slide = 22
+            if region < previousRegion:
+                slide = -22
+        previous = mode
+        previousRegion = region
+    if reduced == 1:
+        spring = 0
+        velocity = 0
+        slide = 0
+        pressScale = 100
+        pressVelocity = 0
+    else:
+        velocity = velocity * 0.48 - spring / 7
+        spring += velocity
+        slide = slide * 0.65
+        targetScale = 100
+        if mode == 0 and abs(mx + 69) < 83 and abs(my + 77) < 16:
+            targetScale = 102
+            if held == 1:
+                targetScale = 97
+        pressVelocity = pressVelocity * 0.48 + (targetScale - pressScale) / 7
+        pressScale += pressVelocity
+        if abs(spring) < 0.001 and abs(velocity) < 0.001:
+            spring = 0
+            velocity = 0
+        if abs(slide) < 0.1:
+            slide = 0
+    if fade > 0:
+        fade = fade - realTime / 0.25
+        if fade < 0:
+            fade = 0
+    if pulse < 1:
+        pulse += realTime / 0.5
+    scale = 100
+    heading = 90
+
+
+def reset_badges():
+    clear(Badges)
+    clear(ButtonScale)
+    clear(ButtonSpeed)
+    for _ in range(6):
+        append(Badges, 0)
+    for _ in range(3):
+        append(ButtonScale, 100)
+        append(ButtonSpeed, 0)
+
+
+def home():
+    wear("home")
+    stamp()
+    goto(0, 90)
+    wear("brand")
+    stamp()
+    btn = 0
+    for _ in range(3):
+        anchor = 3 - btn * 47
+        targetScale = 100
+        if reduced == 0 and abs(mx) < 106 and abs(my - anchor) < 19:
+            if held == 1:
+                targetScale = 97
+            else:
+                targetScale = 102
+        idx = btn + 1
+        ButtonSpeed[idx] = (
+            ButtonSpeed[idx] * 0.48 + (targetScale - ButtonScale[idx]) / 7
+        )
+        ButtonScale[idx] = ButtonScale[idx] + ButtonSpeed[idx]
+        scale = ButtonScale[idx]
+        if reduced == 1:
+            scale = 100
+        goto(0, anchor)
+        wear(join("action", btn))
+        stamp()
+        btn += 1
+    scale = 100
