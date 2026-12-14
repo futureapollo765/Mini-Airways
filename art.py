@@ -114,9 +114,21 @@ points = [
 ]
 
 
+outer = [
+    (-305, 42),
+    (285, -22),
+    (-110, 205),
+    (139, -210),
+    (354, 166),
+    (-352, -170),
+    (341, -183),
+    (-349, 197),
+]
+
+
 def layout(i):
     if i == 0:
-        return points
+        return points + outer
     rng = random.Random(i * 513)
     anchors = [
         (-170, 65),
@@ -129,7 +141,9 @@ def layout(i):
         (176, -65),
     ]
     rng.shuffle(anchors)
-    return [(x + rng.randint(-25, 25), y + rng.randint(-22, 18)) for x, y in anchors]
+    return [
+        (x + rng.randint(-25, 25), y + rng.randint(-22, 18)) for x, y in anchors
+    ] + outer
 
 
 for i in range(len(regions)):
@@ -216,6 +230,7 @@ for n, t in enumerate(
         "Recall extra aircraft before rerouting",
         "Charter complete  •  One seat kit earned",
         "Charter expired",
+        "Network restored   •   Press Play to continue",
     ]
 ):
     save(
@@ -311,6 +326,7 @@ for n, title, sub in [
     elif n == "options":
         s += (
             txt(0, 35, "PASSENGERS DELIVERED", 11, mint)
+            + button(-107, 4, 126, "Save Game")
             + row(-90, ["Resume", "Main menu"])
             + row(-39, ["Labels", "Sound", "Routes"])
         )
@@ -436,7 +452,7 @@ for j, t in enumerate(["Start Game", "Settings", "About"]):
     cover += f'<g transform="translate(0 {-y})">{face}</g>'
 save("cover", 480, 360, cover)
 save("backHome", 64, 22, rect(0, 0, 64, 22, panel, 7) + txt(0, 0, "‹  Home", 11, mint))
-s = modal("Settings", "These options apply to every network this session.")
+s = modal("Settings", "Set your map, sound and motion preferences.")
 for j, t in enumerate(["Airport labels", "Sound effects", "Reduce motion"]):
     y = 31 - j * 42
     s += rect(0, y, 312, 34, ink, 9) + txt(-135, y, t, 12, white, "start")
@@ -458,9 +474,43 @@ for j, t in enumerate(
         "Week by week, improve terminals and grow your fleet.",
         "Inspired by the browser game at miniairways.co.",
         "Original charts, artwork, sounds and Scratch scripts.",
-        "Progress is local and resets with the green flag.",
+        "Use Menu / Save Game to keep a network.",
     ]
 ):
     s += txt(0, 43 - j * 21, t, 11, white if j < 3 else dim)
 save("about", 480, 360, s + row(-104, ["Back"]))
+save(
+    "choose",
+    480,
+    360,
+    modal("Start Game", "Create a network or continue from a save code.")
+    + button(0, 27, 212, "New Game")
+    + button(0, -26, 212, "Load Game", white)
+    + row(-104, ["Back"]),
+)
+save(
+    "load",
+    480,
+    360,
+    modal("Load Game", "Enter a code from Menu / Save Game.")
+    + txt(0, 0, "Your network will open paused.", 13, mint),
+)
+save(
+    "save",
+    480,
+    360,
+    modal("Save Game", "Right-click the list and choose Export to save the full code.")
+    + txt(
+        0, -58, "To resume, paste the file text into Start Game / Load Game.", 11, dim
+    )
+    + row(-104, ["Back"]),
+)
+save(
+    "invalid",
+    480,
+    360,
+    modal("Check your code", "Paste the complete MA1 code, including the prefix.")
+    + txt(0, 5, "The code is incomplete or damaged.", 13, gold)
+    + row(-104, ["Back"]),
+)
 save("hit", 50, 50, ring(0, 0, 24, ink, ink))

@@ -27,23 +27,22 @@ def scan(name, raw):
 for path in Path(".").iterdir():
     if path.is_file() and path.suffix != ".sb3" and path.name != "audit.py":
         scan(path.name, path.read_bytes())
-for label in ["Mini Airways.sb3", "Mini Airways - Clones.sb3"]:
+for label in ["Mini Airways.sb3"]:
     with zipfile.ZipFile(label) as z:
         assert z.testzip() is None
         raw = z.read("project.json")
         scan(label, raw)
         assert len(raw) < 5000000
         p = json.loads(raw)
-        pool = "Clones" in label
-        assert p["extensions"] == ([] if pool else ["pen"])
-        assert not p["monitors"]
+        assert p["extensions"] == ["pen"]
+        assert all(not m["visible"] and not m["value"] for m in p["monitors"])
         expected = {"project.json"}
         ids = set()
         largest = 0
         for target in p["targets"]:
             assert all(len(v) == 2 and v[1] == 0 for v in target["variables"].values())
             assert all(
-                not v[1] or k in ("LChartX", "LChartY", "LUnlock")
+                not v[1] or k in ("LChartX", "LChartY", "LUnlock", "LAlphabet")
                 for k, v in target["lists"].items()
             )
             for art in target["costumes"] + target["sounds"]:
@@ -86,13 +85,7 @@ for label in ["Mini Airways.sb3", "Mini Airways - Clones.sb3"]:
                     "control",
                     "pen",
                 )
-                assert op not in (
-                    "sensing_username",
-                    "sensing_askandwait",
-                    "sensing_answer",
-                )
-                if pool:
-                    assert not op.startswith("pen_")
+                assert op not in ("sensing_username",)
                 if b["next"]:
                     visit(b["next"], k)
                 for arg in b["inputs"].values():

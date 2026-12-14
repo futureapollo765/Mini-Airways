@@ -3,6 +3,9 @@
 def start():
     hide()
     lift()
+    conceal(SaveCode)
+    clear(SaveCode)
+    token = ""
     reduced = 0
     previous = -1
     previousRegion = 0
@@ -31,6 +34,13 @@ def start():
     last = clock
     while True:
         frame()
+        if mode == 14:
+            ask("Paste an MA1 save code. Leave blank to cancel.")
+            token = reply
+            if length(token) == 0:
+                mode = 13
+            else:
+                decode()
 
 
 def frame():
@@ -74,6 +84,14 @@ def frame():
 
 
 def begin():
+    pickup = 0
+    dropoff = 0
+    camX = 0
+    camY = 0
+    orbit = 0
+    pitch = 45
+    view = 0
+    magnify = 1
     clear(Growth)
     clear(Partner)
     clear(Connecting)
@@ -97,21 +115,21 @@ def begin():
     clear(Cost)
     clear(Next)
     i = 0
-    for _ in range(8):
+    for _ in range(16):
         i += 1
-        append(X, ChartX[(region - 1) * 8 + i])
-        append(Y, ChartY[(region - 1) * 8 + i])
+        append(X, ChartX[(region - 1) * 16 + i])
+        append(Y, ChartY[(region - 1) * 16 + i])
         append(Waiting, 0)
         append(Capacity, 60)
         append(Gates, 0)
         append(Limit, 3)
         append(Alarm, 0)
-    for _ in range(64):
+    for _ in range(256):
         append(Connecting, 0)
         append(Queue, 0)
         append(Cost, 9999)
         append(Next, 0)
-    for _ in range(40):
+    for _ in range(80):
         append(Partner, 0)
         append(Growth, 1)
         append(From, 0)
@@ -121,7 +139,7 @@ def begin():
         append(Progress, 0)
         append(Duration, 0)
         append(Change, 0)
-        for _ in range(8):
+        for _ in range(16):
             append(Transit, 0)
             append(Cargo, 0)
     mode = 1
@@ -164,7 +182,7 @@ def begin():
     active = 0
     dirty = 0
     Queue[2] = 3
-    Queue[9] = 3
+    Queue[17] = 3
     Waiting[1] = 3
     Waiting[2] = 3
 
@@ -186,11 +204,27 @@ def release():
     screen = mode
     if screen == 10 and abs(mx) < 107:
         if abs(my - 3) < 20:
-            mode = 0
+            mode = 13
         if abs(my + 44) < 20:
             mode = 11
         if abs(my + 91) < 20:
             mode = 12
+    if screen == 13:
+        if abs(mx) < 106 and abs(my - 27) < 21:
+            mode = 0
+        if abs(mx) < 106 and abs(my + 26) < 21:
+            mode = 14
+        if abs(mx) < 58 and abs(my + 104) < 17:
+            mode = 10
+    if screen == 15 and abs(mx) < 58 and abs(my + 104) < 17:
+        conceal(SaveCode)
+        clear(SaveCode)
+        token = ""
+        mode = 6
+    if screen == 16 and abs(mx) < 58 and abs(my + 104) < 17:
+        mode = 13
+    if screen == 6 and abs(mx + 107) < 65 and abs(my - 4) < 15:
+        save_game()
     if screen == 11 and abs(mx) < 156:
         if abs(my - 31) < 18:
             labels = 1 - labels
@@ -426,7 +460,7 @@ def measure():
 def plan():
     # Weighted all-pairs shortest paths with a turnaround cost.
     i = 0
-    for _ in range(64):
+    for _ in range(256):
         i += 1
         Cost[i] = 9999
         Next[i] = 0
@@ -434,8 +468,8 @@ def plan():
     for _ in range(active):
         i += 1
         if From[i] > 0:
-            u = (From[i] - 1) * 8 + To[i]
-            v = (To[i] - 1) * 8 + From[i]
+            u = (From[i] - 1) * 16 + To[i]
+            v = (To[i] - 1) * 16 + From[i]
             Cost[u] = Duration[i] + 1
             Cost[v] = Duration[i] + 1
             Next[u] = To[i]
@@ -446,13 +480,13 @@ def plan():
         i = 0
         for _ in range(ports):
             i += 1
-            u = (i - 1) * 8 + k
+            u = (i - 1) * 16 + k
             if Cost[u] < 9999 and not i == k:
                 j = 0
                 for _ in range(ports):
                     j += 1
-                    v = (k - 1) * 8 + j
-                    w = (i - 1) * 8 + j
+                    v = (k - 1) * 16 + j
+                    w = (i - 1) * 16 + j
                     if not i == j and Cost[u] + Cost[v] < Cost[w]:
                         Cost[w] = Cost[u] + Cost[v]
                         Next[w] = Next[u]
@@ -464,12 +498,12 @@ def board():
     j = 0
     for _ in range(ports):
         j += 1
-        q = (origin - 1) * 8 + j
+        q = (origin - 1) * 16 + j
         if Next[q] == To[r] and Queue[q] > 0:
             count = Queue[q]
             if count > Seats[r] - Load[r]:
                 count = Seats[r] - Load[r]
-            c = (r - 1) * 8 + j
+            c = (r - 1) * 16 + j
             via = Connecting[q]
             if via > count:
                 via = count
@@ -487,7 +521,7 @@ def land():
     j = 0
     for _ in range(ports):
         j += 1
-        c = (r - 1) * 8 + j
+        c = (r - 1) * 16 + j
         if Cargo[c] > 0:
             if j == dest:
                 deliveredVia += Transit[c]
@@ -500,7 +534,7 @@ def land():
                 if score > best:
                     best = score
             else:
-                q = (dest - 1) * 8 + j
+                q = (dest - 1) * 16 + j
                 Connecting[q] = Connecting[q] + Cargo[c]
                 Queue[q] = Queue[q] + Cargo[c]
                 Waiting[dest] = Waiting[dest] + Cargo[c]
@@ -613,7 +647,7 @@ def simulate():
             j = seed % (ports - 1) + 1
             if not j < i:
                 j += 1
-            q = (i - 1) * 8 + j
+            q = (i - 1) * 16 + j
             Queue[q] = Queue[q] + 1
             Waiting[i] = Waiting[i] + 1
     if dirty == 1:
@@ -698,6 +732,18 @@ def draw():
         goto(117, -53)
         wear(join("switch", reduced))
         stamp()
+    if mode == 13:
+        wear("choose")
+        stamp()
+    if mode == 14:
+        wear("load")
+        stamp()
+    if mode == 15:
+        wear("save")
+        stamp()
+    if mode == 16:
+        wear("invalid")
+        stamp()
     if mode == 12:
         wear("about")
         stamp()
@@ -772,7 +818,7 @@ def draw():
             goto(103, 4)
             wear(join("motion", reduced))
             stamp()
-            px = -72
+            px = 8
             py = 6
             value = score
             number()
@@ -990,7 +1036,7 @@ def terminal_panel():
         wear(join("code", i))
         stamp()
         px += 44
-        value = Queue[(terminal - 1) * 8 + i]
+        value = Queue[(terminal - 1) * 16 + i]
         number()
 
 

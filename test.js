@@ -6,36 +6,30 @@ const vm = new VM(),
 async function run() {
   vm.attachStorage(new (require("scratch-storage").ScratchStorage)());
   await vm.loadProject(fs.readFileSync(process.argv[2] || "Mini Airways.sb3"));
-  const cloned = !!rt.targets.find((t) => t.getName() === "Costume pool");
+
   const fields = { ...rt.targets[0].variables, ...rt.targets[1].variables };
-  const s = rt.targets[1],
-    v = new Proxy(
-      {},
-      {
-        get: (_, k) => (fields["V" + k] || fields["L" + k]).value,
-        set: (_, k, x) => {
-          (fields["V" + k] || fields["L" + k]).value = x;
-          return true;
-        },
+  const v = new Proxy(
+    {},
+    {
+      get: (_, k) => (fields["V" + k] || fields["L" + k]).value,
+      set: (_, k, x) => {
+        (fields["V" + k] || fields["L" + k]).value = x;
+        return true;
       },
-    );
+    },
+  );
   const seq = rt.sequencer,
     stepThread = seq.stepThread.bind(seq);
   seq.stepThread = (thread) => {
     stepThread(thread);
     rt.requestRedraw();
   };
-  let peak = 0,
-    time = 0;
+  let time = 0;
   rt.currentStepTime = 1000 / 30;
   rt.ioDevices.clock.projectTimer = () => time;
   function tick(dt = 0.04) {
     time += dt;
     rt._step();
-    if (cloned) {
-      peak = Math.max(peak, +v.used);
-      assert(v.used <= 160);
-    }
   }
   function mouse(x, y, isDown) {
     vm.postIOData("mouse", {
@@ -64,7 +58,7 @@ async function run() {
   const mode = (b) => eq(v.mode, b, "screen");
   const sum = (a) => a.reduce((x, y) => x + Number(y), 0);
   const network = () => {
-    let gates = Array(8).fill(0),
+    let gates = Array(16).fill(0),
       planes = 0;
     for (let i = 0; i < v.active; i++) {
       let a = +v.From[i],
@@ -78,13 +72,13 @@ async function run() {
         }
         if (+v.Partner[i]) eq(v.Partner[v.Partner[i] - 1], i + 1);
       }
-      eq(sum(v.Cargo.slice(i * 8, i * 8 + 8)), v.Load[i], "manifest");
+      eq(sum(v.Cargo.slice(i * 16, i * 16 + 16)), v.Load[i], "manifest");
       assert(+v.Load[i] <= +v.Seats[i]);
     }
     gates.forEach((count, i) => {
       eq(count, v.Gates[i], "gates");
       assert(count <= v.Limit[i]);
-      eq(v.Waiting[i], sum(v.Queue.slice(i * 8, i * 8 + 8)), "queue total");
+      eq(v.Waiting[i], sum(v.Queue.slice(i * 16, i * 16 + 16)), "queue total");
     });
     eq(v.links + sum(gates) / 2, v.total, "route permits");
     return planes;
@@ -101,6 +95,8 @@ async function run() {
     for (let warm = 0; warm < 10; warm++) tick();
     mode(10);
     click(0, 3);
+    mode(13);
+    click(0, 27);
     mode(0);
     start();
   };
@@ -131,10 +127,14 @@ async function run() {
   click(0, -104);
   mode(10);
   click(0, 3);
+  mode(13);
+  click(0, 27);
   mode(0);
   click(-151, 125);
   mode(10);
   click(0, 3);
+  mode(13);
+  click(0, 27);
   mode(0);
   click(147, -9);
   eq(v.region, 2);
@@ -262,6 +262,8 @@ async function run() {
   click(60, -90);
   mode(10);
   click(0, 3);
+  mode(13);
+  click(0, 27);
   mode(0);
   click(138, -117);
   mode(8);
@@ -274,6 +276,8 @@ async function run() {
   click(204, 160);
   click(60, -90);
   click(0, 3);
+  mode(13);
+  click(0, 27);
   click(95, -77);
   eq(v.initial, daySeed);
   console.log("OK bonuses, charter, logbook, daily seed");
@@ -281,6 +285,8 @@ async function run() {
     vm.greenFlag();
     for (let warm = 0; warm < 10; warm++) tick();
     click(0, 3);
+    mode(13);
+    click(0, 27);
     v.career = 18000;
     for (let j = 1; j < i; j++) click(147, -9);
     start();
@@ -292,7 +298,9 @@ async function run() {
     v.spawn = 999;
     for (let j = 1; j <= 8; j++) link(j, (j % 8) + 1);
     eq(network(), 8);
-    assert(v.Next.every((x, j) => j % 9 === 0 || +x > 0));
+    assert(
+      v.Next.every((x, j) => j % 16 >= 8 || j >= 128 || j % 17 === 0 || +x > 0),
+    );
     link(1, 3);
     link(1, 4);
     eq(v.message, 4);
@@ -333,6 +341,111 @@ async function run() {
   eq(v.score, 464);
   eq(v.deliveredVia, 208);
   eq(v.generated, 865);
+  const load = async (code) => {
+    vm.greenFlag();
+    step(6);
+    click(0, 3);
+    mode(13);
+    let asked = false;
+    rt.once("QUESTION", (q) => {
+      asked = !!q;
+    });
+    click(0, -26);
+    step(3);
+    mode(14);
+    assert(asked);
+    rt.emit("ANSWER", code);
+    await new Promise((resolve) => setImmediate(resolve));
+    step(5);
+  };
+  const snapshot = async () => {
+    click(204, 160);
+    mode(6);
+    click(-107, 4);
+    mode(15);
+    const code = v.SaveCode[0];
+    assert(/^MA1-[0-9A-Z]+$/.test(code));
+    const fields = [
+      "region",
+      "score",
+      "generated",
+      "fleet",
+      "links",
+      "seed",
+      "initial",
+      "ports",
+      "week",
+      "day",
+      "deliveredVia",
+      "career",
+      "view",
+      "pitch",
+      "orbit",
+      "charters",
+      "total",
+      "active",
+      "speed",
+      "paused",
+      "charter",
+      "camX",
+      "camY",
+      "magnify",
+      "elapsed",
+      "nextDay",
+      "nextPort",
+      "spawn",
+      "labels",
+      "sound",
+      "reduced",
+      "Waiting",
+      "Gates",
+      "Cargo",
+      "Transit",
+      "Queue",
+      "Connecting",
+      "From",
+      "To",
+      "Load",
+      "Seats",
+      "Partner",
+      "Change",
+      "Limit",
+      "Capacity",
+      "Badges",
+      "Progress",
+      "Alarm",
+    ];
+    const capture = () =>
+      Object.fromEntries(fields.map((k) => [k, [v[k]].flat().map(Number)]));
+    let before = capture();
+    await load(code);
+    mode(1);
+    eq(v.paused, 1);
+    network();
+    let after = capture();
+    for (const k of fields)
+      if (k !== "paused")
+        before[k].forEach((x, j) =>
+          assert(
+            Math.abs(x - after[k][j]) <= 0.001,
+            k + "[" + j + "] " + x + " vs " + after[k][j],
+          ),
+        );
+    console.log("OK save round trip", code.length, "characters");
+    return code;
+  };
+  reset();
+  link(1, 2);
+  step(25);
+  let token = await snapshot();
+  await load(token.slice(0, -1) + "!");
+  mode(16);
+  await load(token.slice(0, -3));
+  mode(16);
+  await load("");
+  mode(13);
+  await load(token.toLowerCase());
+  mode(1);
   reset();
   v.ports = 8;
   v.fleet = 40;
@@ -352,21 +465,11 @@ async function run() {
   for (let i = 0; i < 40; i++) v.Progress[i] = 1;
   tick();
   tick();
-  if (cloned) {
-    const live = rt.targets.filter(
-      (t) => t.getName() === "Costume pool" && t.visible,
-    );
-    eq(live.length, v.used);
-    for (const t of live)
-      assert.equal(
-        t.getCostumes()[t.currentCostume].name,
-        v.Image[t.variables.Videntity.value - 1],
-      );
-    console.log("Peak visible costumes", peak);
-  }
+
+  await snapshot();
   vm.greenFlag();
   step(12);
-  eq(rt.targets.length, cloned ? 172 : 11);
+  eq(rt.targets.length, 19);
   mode(10);
   console.log("OK 40 aircraft, green-flag cleanup");
   vm.stopAll();
@@ -374,7 +477,7 @@ async function run() {
   const restored = new VM();
   restored.attachStorage(new (require("scratch-storage").ScratchStorage)());
   await restored.loadProject(await archive.arrayBuffer());
-  assert.equal(restored.runtime.targets.length, cloned ? 4 : 3);
+  assert.equal(restored.runtime.targets.length, 3);
   console.log("OK standard VM save and reload");
 }
 run()

@@ -3,10 +3,13 @@
 import ast as a, json, hashlib, zipfile, subprocess
 from art import images
 from pathlib import Path
-import display, sys
+import display, codec
 
-retained = "--clones" in sys.argv
-code = display.lower(a.parse(Path("network.py").read_text()), retained)
+code = display.lower(
+    a.parse(
+        Path("network.py").read_text() + Path("camera.py").read_text() + codec.source()
+    )
+)
 assets = {}
 
 
@@ -81,7 +84,7 @@ data = subprocess.check_output(
 import base64
 
 for name, line in zip(images, data.splitlines()):
-    if name.startswith("line") and not retained:
+    if name.startswith("line"):
         continue
     raw = base64.b64decode(line)
     key = hashlib.md5(raw).hexdigest()
@@ -151,6 +154,7 @@ sensors = {
     "down": "mousedown",
     "clock": "timer",
     "today": "dayssince2000",
+    "reply": "answer",
 }
 ops = {
     a.Add: "add",
@@ -177,11 +181,38 @@ def expr(e, p):
         return expr(a.BinOp(a.Constant(0), a.Sub(), e.operand), p)
     if isinstance(e, a.Call):
         n = e.func.id
-        if n == "space":
+        if n == "letter":
+            return make(
+                "operator_letter_of",
+                p,
+                [("LETTER", e.args[0]), ("STRING", e.args[1], 10)],
+            )
+        if n == "length":
+            return make("operator_length", p, [("STRING", e.args[0], 10)])
+        if n == "countof":
+            return block("data_lengthoflist", p, field(e.args[0].id, True))
+        if n == "indexof":
+            return make(
+                "data_itemnumoflist",
+                p,
+                [("ITEM", e.args[1], 10)],
+                field(e.args[0].id, True),
+            )
+        if n in ("space", "key"):
             b = block("sensing_keypressed", p)
             B[b]["inputs"]["KEY_OPTION"] = [
                 1,
-                block("sensing_keyoptions", b, {"KEY_OPTION": ["space", None]}, True),
+                block(
+                    "sensing_keyoptions",
+                    b,
+                    {
+                        "KEY_OPTION": [
+                            "space" if n == "space" else e.args[0].value,
+                            None,
+                        ]
+                    },
+                    True,
+                ),
             ]
             return b
         if n == "rand":
@@ -272,6 +303,14 @@ def stack(stmts, p, slot=None):
                     [] if n == "clear" else [("ITEM", args[1], 10)],
                     field(args[0].id, True),
                 )
+            elif n in ("reveal", "conceal"):
+                b = block(
+                    "data_showlist" if n == "reveal" else "data_hidelist",
+                    p,
+                    field(args[0].id, True),
+                )
+            elif n == "ask":
+                b = make("sensing_askandwait", p, [("QUESTION", args[0], 10)])
             elif n == "paint":
                 b = block("pen_setPenColorToColor", p)
                 B[b]["inputs"]["COLOR"] = [1, [9, args[0].value]]
@@ -301,9 +340,6 @@ def stack(stmts, p, slot=None):
                         True,
                     ),
                 ]
-            elif n == "publish":
-                b = block("event_broadcast", p)
-                B[b]["inputs"]["BROADCAST_INPUT"] = [1, [11, "Refresh", "refresh"]]
             elif n == "native_wear":
                 b = block("looks_switchcostumeto", p)
                 shadow = block(
@@ -373,12 +409,6 @@ def compile_stacks(code):
             b = block("control_start_as_clone", None)
         elif f.name == "clicked":
             b = block("event_whenthisspriteclicked", None)
-        elif f.name == "receive":
-            b = block(
-                "event_whenbroadcastreceived",
-                None,
-                {"BROADCAST_OPTION": ["Refresh", "refresh"]},
-            )
         else:
             b = block("procedures_definition", None)
             proto = block(
@@ -396,26 +426,12 @@ compile_stacks(code)
 from art import layout, thresholds
 
 sprite["lists"]["LUnlock"][1] = thresholds
+sprite["lists"]["LAlphabet"][1] = list(codec.alphabet)
 for axis, key in enumerate(["ChartX", "ChartY"]):
     sprite["lists"]["L" + key][1] = [
         round(pt[axis]) for i in range(len(thresholds)) for pt in layout(i)
     ]
 targets = [stage, sprite]
-if retained:
-    stage["broadcasts"]["refresh"] = "Refresh"
-    worker = target("Costume pool")
-    worker["layerOrder"] = 2
-    worker["costumes"] = sprite["costumes"]
-    sprite["costumes"] = [next(c for c in worker["costumes"] if c["name"] == "plane")]
-    targets.append(worker)
-    sprite = worker
-    B = worker["blocks"]
-    compile_stacks(a.parse(display.worker))
-    for key in ["Image", "Angle", "Left", "Up", "Size", "Ghost"]:
-        stage["lists"]["L" + key] = targets[1]["lists"].pop("L" + key)
-        worker["lists"].pop("L" + key)
-    stage["variables"]["Vused"] = targets[1]["variables"].pop("Vused")
-    worker["variables"].pop("Vused")
 sensor = target("Airport input")
 sensor["layerOrder"] = len(targets)
 sensor["costumes"] = [sprite["costumes"].pop()]
@@ -433,8 +449,22 @@ for section, keys in [
         sensor[section].pop(key)
 project = dict(
     targets=targets,
-    monitors=[],
-    extensions=[] if retained else ["pen"],
+    monitors=[
+        dict(
+            id="LSaveCode",
+            mode="list",
+            opcode="data_listcontents",
+            params={"LIST": "SaveCode"},
+            spriteName="Dispatch",
+            value=[],
+            width=364,
+            height=78,
+            x=58,
+            y=134,
+            visible=False,
+        )
+    ],
+    extensions=["pen"],
     meta=dict(semver="3.0.0", vm="5.0.300", agent="Scratch"),
 )
 assets["project.json"] = json.dumps(project, separators=(",", ":")).encode()
@@ -446,8 +476,6 @@ print(
     max(map(len, assets.values())),
     "max bytes",
 )
-with zipfile.ZipFile(
-    "Mini Airways - Clones.sb3" if retained else "Mini Airways.sb3", "w"
-) as z:
+with zipfile.ZipFile("Mini Airways.sb3", "w") as z:
     for k, v in assets.items():
         z.writestr(zipfile.ZipInfo(k), v, zipfile.ZIP_DEFLATED)
