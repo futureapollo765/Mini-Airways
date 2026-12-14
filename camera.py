@@ -234,6 +234,47 @@ def draw_route():
         stamp()
 
 
+def pick_line():
+    # Prefer the labeled endpoints and midpoint. A tap elsewhere on the
+    # visible path also opens the service, even on a tilted projection.
+    near = 8 * 8
+    r = 0
+    for _ in range(active):
+        r += 1
+        if From[r] > 0 and (Partner[r] == 0 or Partner[r] > r):
+            a = From[r]
+            b = To[r]
+            arc_height()
+            segments = 1
+            if view == 1:
+                segments = 12
+            legX = X[a]
+            legY = Y[a]
+            seg = 0
+            for _ in range(segments):
+                seg += 1
+                t = seg / segments
+                x1 = legX
+                y1 = legY
+                legX = X[a] + (X[b] - X[a]) * t
+                legY = Y[a] + (Y[b] - Y[a]) * t + 4 * apex * t * (1 - t)
+                dx = legX - x1
+                dy = legY - y1
+                lengthSquared = dx * dx + dy * dy
+                if lengthSquared > 0:
+                    along = ((mx - x1) * dx + (my - y1) * dy) / lengthSquared
+                    if along < 0:
+                        along = 0
+                    if along > 1:
+                        along = 1
+                    gapX = x1 + along * dx - mx
+                    gapY = y1 + along * dy - my
+                    if gapX * gapX + gapY * gapY < near:
+                        near = gapX * gapX + gapY * gapY
+                        service = r
+                        mode = 3
+
+
 def draw_flight():
     previewStep = substep
     if From[r] == storm or To[r] == storm:

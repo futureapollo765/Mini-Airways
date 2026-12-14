@@ -47,7 +47,7 @@ async function run() {
     time += dt;
     rt._step();
   }
-  function mouse(x, y, isDown) {
+  function mouse(x, y, isDown, advance = true) {
     vm.postIOData("mouse", {
       x: x + 240,
       y: 180 - y,
@@ -55,6 +55,14 @@ async function run() {
       canvasWidth: 480,
       canvasHeight: 360,
     });
+    if (advance) tick();
+  }
+  function quickTap(x, y) {
+    mouse(x, y, true, false);
+    mouse(x, y, false, false);
+    // Give the stage hat and Dispatch a turn without observing down.
+    tick();
+    tick();
     tick();
   }
   function click(x, y, u = x, w = y) {
@@ -119,9 +127,9 @@ async function run() {
     assert(f(), "timeout at " + v.elapsed + " screen " + v.mode);
   };
   mode(10);
-  click(0, -91);
+  quickTap(0, -91);
   mode(12);
-  click(0, -104);
+  quickTap(0, -104);
   mode(10);
   click(0, -44);
   mode(11);
@@ -557,6 +565,15 @@ async function run() {
     ),
   ];
   assert(v.apex > 30);
+  quickTap(204, 160);
+  mode(6);
+  quickTap(-60, -90);
+  mode(1);
+  const quarterPoint = (a, b) => (3 * a + b) / 4;
+  quickTap(quarterPoint(...v.X), quarterPoint(...v.Y) + 0.75 * v.apex);
+  mode(3);
+  click(0, -104);
+  console.log("OK short taps between frames and 3D path selection");
   click(...arc());
   mode(3);
   click(0, -104);
@@ -568,7 +585,7 @@ async function run() {
   assert(Math.abs(v.camX) > 1);
   click(70, -159);
   eq(v.Duration[0], flightTime);
-  const savedView = await snapshot();
+  await snapshot();
   assert(v.orbit > 1 && v.pitch > 45);
   click(-34, -159);
   eq(v.pitch, 45);

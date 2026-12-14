@@ -105,9 +105,9 @@ B = sprite["blocks"]
 
 
 def block(op, parent, fields=None, shadow=False, mutation=None):
-    id = {"Costume pool": "w", "Airport input": "h", "Dispatch": "b"}[
-        sprite["name"]
-    ] + str(len(B))
+    id = {"Stage": "s", "Airport input": "h", "Dispatch": "b"}[sprite["name"]] + str(
+        len(B)
+    )
     B[id] = dict(
         opcode=op,
         parent=parent,
@@ -414,7 +414,14 @@ def compile_stacks(code):
         elif f.name == "born":
             b = block("control_start_as_clone", None)
         elif f.name == "clicked":
-            b = block("event_whenthisspriteclicked", None)
+            b = block(
+                (
+                    "event_whenstageclicked"
+                    if sprite["isStage"]
+                    else "event_whenthisspriteclicked"
+                ),
+                None,
+            )
         else:
             b = block("procedures_definition", None)
             proto = block(
@@ -453,6 +460,11 @@ for section, keys in [
     for key in keys:
         stage[section][key] = targets[1][section].pop(key)
         sensor[section].pop(key)
+# A real stage click can arrive entirely between two Pen redraws.
+sprite = stage
+B = stage["blocks"]
+stage["variables"]["Vtap"] = targets[1]["variables"].pop("Vtap")
+compile_stacks(a.parse("def clicked():\n    tap = 1"))
 project = dict(
     targets=targets,
     monitors=[

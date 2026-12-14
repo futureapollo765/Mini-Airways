@@ -31,6 +31,7 @@ def start():
     mode = 10
     held = 0
     captured = 0
+    tap = 0
     keyheld = 0
     last = clock
     while True:
@@ -72,6 +73,12 @@ def frame():
         if mode == 1:
             drag_camera()
     else:
+        # A completed tap can be shorter than the time to draw the world.
+        if tap == 1 and held == 0:
+            held = 1
+            aimed = chosen
+            dragMap = 0
+            moving = 0
         if captured > 0 and mode == 1:
             if (held == 0 and chosen == 0) or (held == 1 and aimed == 0):
                 chosen = captured
@@ -85,6 +92,7 @@ def frame():
                 release()
             moving = 0
             dragMap = 0
+    tap = 0
     if mode == 1 and paused == 0 and reroute == 0:
         advance_time()
     if mode == 1:
@@ -458,6 +466,8 @@ def chart_input():
                                 service = r
                                 mode = 3
                                 near = dx * dx + dy * dy
+                    if mode == 1:
+                        pick_line()
 
 
 def connect():
