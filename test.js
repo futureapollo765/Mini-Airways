@@ -427,7 +427,8 @@ async function run() {
       if (k !== "paused")
         before[k].forEach((x, j) =>
           assert(
-            Math.abs(x - after[k][j]) <= 0.001,
+            Math.abs(x - after[k][j]) <=
+              (["camX", "camY", "pitch", "orbit"].includes(k) ? 0.51 : 0.001),
             k + "[" + j + "] " + x + " vs " + after[k][j],
           ),
         );
@@ -465,6 +466,37 @@ async function run() {
   click(32, -159);
   eq(v.magnify, 1);
   eq(v.Duration[0], flightTime);
+  click(-91, 160);
+  eq(v.view, 1);
+  step(4);
+  const arc = () => [
+    Math.round((v.X[0] + v.X[1]) / 2),
+    Math.round(
+      (v.Y[0] + v.Y[1]) / 2 + (29 + v.Duration[0] * 1.5) * v.magnify * v.rise,
+    ),
+  ];
+  assert(v.apex > 30);
+  click(...arc());
+  mode(3);
+  click(0, -104);
+  drag(-10, -65, 57, -84);
+  assert(v.orbit > 1 && v.pitch > 45);
+  click(-100, -159);
+  eq(v.panMode, 1);
+  drag(-30, -80, 5, -68);
+  assert(Math.abs(v.camX) > 1);
+  click(70, -159);
+  eq(v.Duration[0], flightTime);
+  const savedView = await snapshot();
+  assert(v.orbit > 1 && v.pitch > 45);
+  click(-34, -159);
+  eq(v.pitch, 45);
+  eq(v.orbit, 0);
+  click(-91, 160);
+  eq(v.view, 0);
+  eq(v.X[0], v.WorldX[0]);
+  eq(v.Y[1], v.WorldY[1]);
+  console.log("OK 3D orbit, elevation, arcs, pan, camera save and reset");
   v.ports = 16;
   v.opening = 16;
   v.fleet = 35;

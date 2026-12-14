@@ -218,6 +218,7 @@ for n, t in enumerate(
         "Charter complete  •  One seat kit earned",
         "Charter expired",
         "Network restored   •   Press Play to continue",
+        "Drag water to orbit   •   Choose Pan to move",
     ]
 ):
     save(
@@ -291,7 +292,7 @@ for n, title, sub in [
     (
         "help",
         "Flight manual",
-        "Tap a terminal for demand. Tap the dot on a line for service.",
+        "Tap an airport for demand or a route dot for its flights.",
     ),
     (
         "options",
@@ -307,9 +308,9 @@ for n, title, sub in [
                 "Drag between ports or tap one, Connect, then another.",
                 "Planes shuttle automatically. Transfers use the fastest path.",
                 "Mint turns amber at 70%. Red means the hall is full.",
-                "Spend weekly kits at terminals or on routes.",
+                "3D view   /   Drag to orbit. A and D rotate. W and S tilt.",
                 "Space pauses. Use 3x to speed up. Plan while paused.",
-                "Drag water or use arrows to pan. Z / X zoom. F fits the map.",
+                "Arrow keys pan. Z and X zoom. Fit shows all airports.",
             ]
         ):
             s += txt(0, 43 - i * 22, t, 11)
@@ -532,5 +533,80 @@ for x, t in [
     (-20, "Seats"),
 ]:
     hud += txt(x - 9, -159, t, 9, dim)
+hud += rect(-91, 160, 36, 26, panel, 9) + txt(-91, 160, "3D", 11, mint)
 save("hud", 480, 360, hud)
+save("ortho", 38, 28, rect(0, 0, 36, 26, mint, 9) + txt(0, 0, "2D", 11, ink))
+for j in range(2):
+    nav = rect(0, 0, 228, 38, "#0f2033")
+    for b, (x, label) in enumerate([(-67, "Orbit"), (16, "Pan")]):
+        nav += rect(x, 0, 77, 26, mint if b == j else panel, 9) + txt(
+            x, 0, label, 11, ink if b == j else white
+        )
+    nav += rect(82, 0, 42, 26, panel, 9) + txt(82, 0, "Reset", 10, white)
+    save("navigation" + str(j), 228, 38, nav)
+water = (
+    """<defs><linearGradient id="water" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#203f5a"/><stop offset=".65" stop-color="#0c2035"/><stop offset="1" stop-color="#08192b"/></linearGradient></defs>"""
+    + rect(0, 0, 480, 360, "url(#water)")
+)
+for rowIndex in range(14):
+    for colIndex in range(18):
+        water += rect(
+            -235 + colIndex * 28 + 14 * (rowIndex % 2),
+            135 - rowIndex * 20,
+            2,
+            1,
+            "#2b4a60",
+        )
+save("deep", 480, 360, water)
+for band in range(10):
+    squash = math.sin(math.radians(22 + band * 6))
+    for layer, col in enumerate(
+        [
+            "#183b54",
+            "#28556d",
+            "#3e7781",
+            "#376967",
+            "#377365",
+            "#498574",
+            "#62a189",
+            "#9bc6ac",
+        ]
+    ):
+        edge = [
+            "#245069",
+            "#34647a",
+            "#63a8ad",
+            "#53938a",
+            "#4a8676",
+            "#68a390",
+            "#8cb9a3",
+            "#bdd6c4",
+        ][layer]
+        # Cross-sections of round terrain features project as ellipses.
+        palette = [
+            "#152e49",
+            "#24516a",
+            "#467b87",
+            "#2d5a63",
+            "#346e70",
+            "#478f86",
+            "#76af9d",
+            "#b0d9c4",
+        ]
+        shadow = [
+            "#10253c",
+            "#1a394f",
+            "#2a5369",
+            "#204153",
+            "#224b58",
+            "#2d6467",
+            "#3d827a",
+            "#639585",
+        ]
+        y = 48 * squash
+        profile = f'<defs><linearGradient id="lit" x1="0" x2="0.75" y1="0" y2="1"><stop offset="0" stop-color="{palette[layer]}"/><stop offset="1" stop-color="{shadow[layer]}"/></linearGradient></defs>'
+        profile += f'<ellipse cy="3" rx="48" ry="{y}" fill="{shadow[layer]}"/><ellipse rx="48" ry="{y}" fill="url(#lit)"/>'
+        if layer > 3:
+            profile += path(f"M-36 {-0.56*y} Q-15 {-1.12*y} 9 {-0.93*y}", edge, 1.8)
+        save(f"stratum{band}_{layer}", 100, 100, profile)
 save("hit", 50, 50, ring(0, 0, 24, ink, ink))

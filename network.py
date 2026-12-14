@@ -387,6 +387,8 @@ def chart_input():
     if my > 140:
         chosen = 0
         reroute = 0
+        if abs(mx + 91) < 20:
+            flip_view()
         if abs(mx - 56) < 20:
             fit()
         if abs(mx - 108) < 22:
@@ -397,6 +399,13 @@ def chart_input():
             mode = 6
     else:
         if my < -138:
+            if view == 1:
+                if abs(mx + 183) < 41:
+                    panMode = 0
+                if abs(mx + 100) < 41:
+                    panMode = 1
+                if abs(mx + 34) < 21:
+                    fit()
             if abs(mx - 32) < 18:
                 magnify = magnify / 1.25
             if abs(mx - 70) < 18:
@@ -427,7 +436,8 @@ def chart_input():
                         r += 1
                         if From[r] > 0:
                             dx = (X[From[r]] + X[To[r]]) / 2 - mx
-                            dy = (Y[From[r]] + Y[To[r]]) / 2 - my
+                            arc_height()
+                            dy = (Y[From[r]] + Y[To[r]]) / 2 + apex - my
                             if dx * dx + dy * dy < near:
                                 service = r
                                 mode = 3
@@ -806,11 +816,21 @@ def draw():
             wear(join("tip", message))
             stamp()
     if mode == 1:
-        chart_land()
+        if view == 1:
+            relief()
+        else:
+            chart_land()
         airspace()
         goto(0, 0)
         wear("hud")
         stamp()
+        if view == 1:
+            goto(-91, 160)
+            wear("ortho")
+            stamp()
+            goto(-116, -159)
+            wear(join("navigation", panMode))
+            stamp()
         instruments()
     if mode == 2:
         terminal_panel()
@@ -964,21 +984,22 @@ def instruments():
         wear("fast")
         stamp()
     py = -159
-    px = -195
-    value = fleet
-    number()
-    px = -148
-    value = links
-    number()
-    px = -100
-    value = halls
-    number()
-    px = -52
-    value = permits
-    number()
-    px = -5
-    value = kits
-    number()
+    if view == 0:
+        px = -195
+        value = fleet
+        number()
+        px = -148
+        value = links
+        number()
+        px = -100
+        value = halls
+        number()
+        px = -52
+        value = permits
+        number()
+        px = -5
+        value = kits
+        number()
     tip = -1
     if messageTime > 0:
         tip = message

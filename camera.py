@@ -11,6 +11,13 @@ def reset_camera():
     orbit = 0
     pitch = 45
     view = 0
+    panMode = 0
+    orbitKey = 0
+    clear(Depth)
+    clear(Order)
+    for _ in range(16):
+        append(Depth, 0)
+        append(Order, 0)
     clear(WorldX)
     clear(WorldY)
     i = 0
@@ -43,14 +50,35 @@ def drag_camera():
             sy = oldY - my
             driftX = driftX * 0.48 + sx * 0.52
             driftY = driftY * 0.48 + sy * 0.52
-            pan()
+            move_view()
             oldX = mx
             oldY = my
 
 
 def pan():
-    camX += sx / magnify
-    camY += sy / magnify
+    camX += (sx * east + sy * north / foreshorten) / magnify
+    camY += (-sx * north + sy * east / foreshorten) / magnify
+
+
+def move_view():
+    if view == 1 and panMode == 0:
+        orbit = (orbit - sx * 0.48) % 360
+        pitch += sy * 0.26
+    else:
+        pan()
+
+
+def flip_view():
+    view = 1 - view
+    panMode = 0
+    if view == 1:
+        message = 18
+        messageTime = 5
+    driftX = 0
+    driftY = 0
+    chosen = 0
+    reroute = 0
+    project()
 
 
 def camera():
@@ -60,7 +88,26 @@ def camera():
         if abs(driftX) + abs(driftY) > 0.2:
             sx = driftX
             sy = driftY
-            pan()
+            move_view()
+    if key("v"):
+        if orbitKey == 0:
+            flip_view()
+        orbitKey = 1
+    else:
+        orbitKey = 0
+    if view == 1:
+        if key("a"):
+            orbit = (orbit - realTime * 85) % 360
+        if key("d"):
+            orbit = (orbit + realTime * 85) % 360
+        if key("w"):
+            pitch += realTime * 42
+        if key("s"):
+            pitch = pitch - realTime * 42
+    if pitch < 22:
+        pitch = 22
+    if pitch > 76:
+        pitch = 76
     sx = 0
     sy = 0
     if key("left arrow"):
@@ -92,6 +139,8 @@ def camera():
 
 
 def fit():
+    orbit = 0
+    pitch = 45
     camX = 0
     camY = 0
     magnify = 1
@@ -102,11 +151,25 @@ def fit():
 
 
 def project():
+    # Rotate about the vertical world axis, then pitch the camera around
+    # its horizontal axis. Orthographic scale keeps labels a constant size.
+    east = 1
+    north = 0
+    foreshorten = 1
+    rise = 0
+    if view == 1:
+        east = cos(orbit)
+        north = sin(orbit)
+        foreshorten = sin(pitch)
+        rise = cos(pitch)
     i = 0
     for _ in range(16):
         i += 1
-        X[i] = (WorldX[i] - camX) * magnify
-        Y[i] = (WorldY[i] - camY) * magnify
+        ux = WorldX[i] - camX
+        uy = WorldY[i] - camY
+        Depth[i] = ux * north + uy * east
+        X[i] = (ux * east - uy * north) * magnify
+        Y[i] = Depth[i] * magnify * foreshorten
 
 
 def chart_land():
@@ -128,6 +191,8 @@ def focus_alert():
     focus = opening
     if warning > 0:
         focus = danger
+    if focus == 0:
+        focus = ports
     if focus > 0:
         camX = WorldX[focus]
         camY = WorldY[focus]
@@ -137,16 +202,29 @@ def focus_alert():
 
 def draw_route():
     amount = 1 - (1 - Growth[r]) * (1 - Growth[r]) * (1 - Growth[r])
-    x1 = X[a]
-    y1 = Y[a]
-    x2 = x1 + (X[b] - x1) * amount
-    y2 = y1 + (Y[b] - y1) * amount
     style = 0
     if not Change[r] == 0:
         style = 1
-    line()
+    arc_height()
+    segments = 1
+    if view == 1:
+        segments = 12
+    legX = X[a]
+    legY = Y[a]
+    seg = 0
+    for _ in range(segments):
+        seg += 1
+        t = amount * seg / segments
+        x1 = legX
+        y1 = legY
+        legX = X[a] + (X[b] - X[a]) * t
+        legY = Y[a] + (Y[b] - Y[a]) * t + 4 * apex * t * (1 - t)
+        x2 = legX
+        y2 = legY
+        if abs(x1) < 241 or abs(x2) < 241 or x1 * x2 < 0:
+            line()
     dotX = (X[a] + X[b]) / 2
-    dotY = (Y[a] + Y[b]) / 2
+    dotY = (Y[a] + Y[b]) / 2 + apex
     if abs(dotX) < 233 and abs(dotY) < 134:
         goto(dotX, dotY)
         wear("flight")
@@ -158,7 +236,9 @@ def draw_flight():
     dx = X[b] - X[a]
     dy = Y[b] - Y[a]
     fx = X[a] + dx * fraction
-    fy = Y[a] + dy * fraction
+    arc_height()
+    fy = Y[a] + dy * fraction + 4 * apex * fraction * (1 - fraction)
+    dy += 4 * apex * (1 - 2 * fraction)
     if abs(fx) < 237 and abs(fy) < 136:
         angle = 90 - atan(dy / dx)
         if dx < 0:
@@ -182,3 +262,91 @@ def edge():
         if Alarm[i] > 0:
             wear("edge2")
         stamp()
+
+
+def arc_height():
+    apex = (29 + Duration[r] * 1.5) * magnify * rise
+
+
+def relief():
+    wear("deep")
+    goto(0, 0)
+    stamp()
+    # Painter's order, from the farthest island to the nearest.
+    rank = 0
+    clear(Visible)
+    for _ in range(16):
+        rank += 1
+        if abs(X[rank]) < 240 + 85 * magnify and abs(Y[rank]) < 150 + 90 * magnify:
+            append(Visible, rank)
+    depthIndex = 0
+    for _ in range(countof(Visible)):
+        depthIndex += 1
+        candidate = Visible[depthIndex]
+        rank = 1
+        other = 0
+        for _ in range(countof(Visible)):
+            other += 1
+            test = Visible[other]
+            if Depth[test] > Depth[candidate] or (
+                Depth[test] == Depth[candidate] and test < candidate
+            ):
+                rank += 1
+        Order[rank] = candidate
+    band = round((pitch - 22) / 6)
+    k = 0
+    for _ in range(countof(Visible)):
+        k += 1
+        island = Order[k]
+        terrain()
+    scale = 100
+
+
+def terrain():
+    # Circular horizontal sections sample different heights of the island.
+    # Their projected centers and the two offset peaks use the same basis
+    # as the runway and the plane's flight path.
+    baseX = X[island]
+    baseY = Y[island]
+    bearing = (island * 137 + region * 51 + orbit) % 360
+    along = cos(bearing) * magnify
+    away = sin(bearing) * magnify * foreshorten
+    radius = 31 + (island * 11 + region * 13) % 15
+    layer = 0
+    # Connected lobes form the shoreline. Each level is drawn across
+    # all lobes before moving up to the next contour.
+    for _ in range(4):
+        wear(join(join(join("stratum", band), "_"), layer))
+        z = (layer * 3 - 9) * rise * magnify
+        goto(baseX, baseY + z)
+        scale = (radius + 10 - layer * 5) * magnify * 2
+        stamp()
+        offset = radius * 0.86
+        goto(baseX + offset * along, baseY + offset * away + z)
+        scale = (radius * 0.72 + 8 - layer * 4) * magnify * 2
+        stamp()
+        if island % 3 > 0:
+            offset = 0 - radius * 0.82
+            goto(
+                baseX + offset * along - 10 * away / foreshorten,
+                baseY + offset * away + 10 * along * foreshorten + z,
+            )
+            scale = (radius * 0.66 + 8 - layer * 4) * magnify * 2
+            stamp()
+        layer += 1
+    side = -1
+    if away > 0:
+        side = 1
+    for _ in range(2):
+        height = 12 + (island * 19 + side * 23) % 23
+        level = 0
+        if side > 0 or island % 3 > 0:
+            for _ in range(4):
+                offset = side * (radius * 0.69 + level * 1.3)
+                z = 2 + level * height / 3
+                goto(baseX + offset * along, baseY + offset * away + z * rise * magnify)
+                scale = (radius * 0.43 + 5 - level * 4.5) * magnify * 2
+                wear(join(join(join("stratum", band), "_"), level + 4))
+                stamp()
+                level += 1
+        side = 0 - side
