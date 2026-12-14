@@ -181,6 +181,12 @@ def expr(e, p):
         return expr(a.BinOp(a.Constant(0), a.Sub(), e.operand), p)
     if isinstance(e, a.Call):
         n = e.func.id
+        if n == "contains":
+            return make(
+                "operator_contains",
+                p,
+                [("STRING1", e.args[0], 10), ("STRING2", e.args[1], 10)],
+            )
         if n == "letter":
             return make(
                 "operator_letter_of",

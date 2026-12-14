@@ -1,9 +1,11 @@
-const VM = require("scratch-vm"),
+const VM = require(process.env.TURBOWARP_VM || "scratch-vm"),
   fs = require("fs"),
   assert = require("node:assert/strict");
 const vm = new VM(),
   rt = vm.runtime;
 async function run() {
+  if (process.env.TURBOWARP_VM)
+    vm.setCompilerOptions({ enabled: process.env.TW_COMPILE !== "0" });
   vm.attachStorage(new (require("scratch-storage").ScratchStorage)());
   await vm.loadProject(fs.readFileSync(process.argv[2] || "Mini Airways.sb3"));
 
@@ -18,13 +20,20 @@ async function run() {
       },
     },
   );
-  // The VM caches primitives as it first executes a stack.
-  const stamp = rt._primitives.pen_stamp;
-  let glyphs = "";
-  rt._primitives.pen_stamp = (args, util) => {
-    if (v.artwork.startsWith("glyph")) glyphs += v.artwork.slice(5);
-    return stamp(args, util);
-  };
+  // The TurboWarp compiler can inline Pen blocks. Observe costume choices
+  // on the Dispatch sprite in both runtimes, before stamping.
+  let glyphs = "",
+    artwork = v.artwork;
+  Object.defineProperty(fields.Vartwork, "value", {
+    get() {
+      return artwork;
+    },
+    set(name) {
+      artwork = name;
+      if (typeof name === "string" && name.startsWith("glyph"))
+        glyphs += name.slice(5);
+    },
+  });
   const seq = rt.sequencer,
     stepThread = seq.stepThread.bind(seq);
   seq.stepThread = (thread) => {
@@ -507,7 +516,7 @@ async function run() {
   mode(13);
   await load(token.toLowerCase());
   mode(1);
-  await load(" \n" + token.match(/.{1,4}/g).join(" ") + "\r\n");
+  await load(" \n" + token.match(/.{1,4}/g).join(" \t") + "\r\n");
   mode(1);
   const careerBefore = +v.career;
   click(204, 160);
@@ -690,9 +699,11 @@ async function run() {
   const archive = await vm.saveProjectSb3();
   const restored = new VM();
   restored.attachStorage(new (require("scratch-storage").ScratchStorage)());
-  await restored.loadProject(await archive.arrayBuffer());
+  await restored.loadProject(
+    archive.arrayBuffer ? await archive.arrayBuffer() : archive,
+  );
   assert.equal(restored.runtime.targets.length, 3);
-  console.log("OK standard VM save and reload");
+  console.log("OK VM save and reload");
 }
 run()
   .then(() => process.exit(0))

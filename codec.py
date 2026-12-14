@@ -154,7 +154,9 @@ def decode():
         for _ in range(length(rawCode)):
             cursor += 1
             symbol = letter(cursor,rawCode)
-            if not symbol==" " and not symbol=="\\n" and not symbol=="\\r" and not symbol=="\\t":
+            # TurboWarp considers a tab equal to numeric zero. Use the
+            # string contains block, never a numeric equality test here.
+            if not contains(" \\n\\r\\t",symbol):
                 token = join(token,symbol)
         symbol = ""
         rawCode = ""
