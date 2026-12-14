@@ -1,6 +1,7 @@
 """Original archipelago charts and instrument artwork. Coordinates in stage units."""
 
 import random, math
+from codec import alphabet
 
 images = {}
 white = "#ecf6ff"
@@ -553,11 +554,23 @@ save(
     "save",
     480,
     360,
-    modal("Save Game", "Right-click the list and choose Export to save the full code.")
+    modal("Save Game", "In the editor, right-click the list and select Export.")
     + txt(
         0, -58, "To resume, paste the file text into Start Game / Load Game.", 11, dim
     )
-    + row(-104, ["Back"]),
+    + row(-104, ["Back"])
+    + button(122, -104, 111, "Read code"),
+)
+for letter in alphabet + "-":
+    save("glyph" + letter, 13, 18, txt(0, 0, letter, 13, white))
+save(
+    "read",
+    480,
+    360,
+    modal("Your code", "Join all pages in order. Spaces are optional.")
+    + rect(0, -1, 344, 104, ink, 12)
+    + txt(0, -66, "/", 12, dim)
+    + row(-104, ["‹ Previous", "Back", "Next ›"]),
 )
 save(
     "invalid",

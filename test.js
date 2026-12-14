@@ -18,6 +18,13 @@ async function run() {
       },
     },
   );
+  // The VM caches primitives as it first executes a stack.
+  const stamp = rt._primitives.pen_stamp;
+  let glyphs = "";
+  rt._primitives.pen_stamp = (args, util) => {
+    if (v.artwork.startsWith("glyph")) glyphs += v.artwork.slice(5);
+    return stamp(args, util);
+  };
   const seq = rt.sequencer,
     stepThread = seq.stepThread.bind(seq);
   seq.stepThread = (thread) => {
@@ -367,9 +374,12 @@ async function run() {
   eq(v.score, 383);
   eq(v.deliveredVia, 164);
   eq(v.generated, 686);
-  const load = async (code) => {
-    vm.greenFlag();
-    step(6);
+  const load = async (code, restart = true) => {
+    if (restart) {
+      vm.greenFlag();
+      step(6);
+    }
+    mode(10);
     click(0, 3);
     mode(13);
     let asked = false;
@@ -391,6 +401,30 @@ async function run() {
     mode(15);
     const code = v.SaveCode[0];
     assert(/^MA1-[0-9A-Z]+$/.test(code));
+    // Read the actual letter stamps a player sees, including the final
+    // partial page, and compare them with the exported Scratch list.
+    click(122, -104);
+    mode(17);
+    eq(v.pageCount, Math.ceil(code.length / 120));
+    click(-120, -104);
+    eq(v.savePage, 1);
+    let displayed = "";
+    for (let page = 1; page <= v.pageCount; page++) {
+      eq(v.savePage, page);
+      glyphs = "";
+      tick();
+      displayed += glyphs;
+      click(120, -104);
+    }
+    eq(v.savePage, v.pageCount);
+    assert.equal(displayed, code);
+    click(0, -104);
+    mode(15);
+    assert.equal(v.SaveCode[0], code);
+    click(0, -104);
+    mode(6);
+    assert.equal(v.SaveCode.length, 0);
+    assert.equal(v.token, "");
     const fields = [
       "region",
       "score",
@@ -473,6 +507,18 @@ async function run() {
   mode(13);
   await load(token.toLowerCase());
   mode(1);
+  await load(" \n" + token.match(/.{1,4}/g).join(" ") + "\r\n");
+  mode(1);
+  const careerBefore = +v.career;
+  click(204, 160);
+  click(60, -90);
+  mode(10);
+  await load(token.slice(0, -1) + (token.endsWith("0") ? "1" : "0"), false);
+  mode(16);
+  eq(v.career, careerBefore);
+  assert.equal(v.rawCode, "");
+  assert.equal(v.token, "");
+  console.log("OK code paging, grouped text, checksum and safe rejection");
   reset();
   click(108, 160);
   const drag = (ax, ay, bx, by) => {

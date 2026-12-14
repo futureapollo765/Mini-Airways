@@ -17,6 +17,32 @@ groups = [
 ]
 
 
+def checks():
+    # Validate before replacing the live network. Every encoded number is
+    # already unsigned. Camera limits apply after the codec scale and bias.
+    ranges = {
+        "daily": (0, 1),
+        "seed": (1, 2147483646),
+        "initial": (1, 2147483646),
+        "day": (1, 7),
+        "week": (1, 100000),
+        "speed": (1, 3),
+        "magnify": (520, 1800),
+        "camX": (630, 1370),
+        "camY": (778, 1222),
+        "pitch": (22, 76),
+        "orbit": (0, 360),
+        **{k: (0, 1) for k in "sound labels reduced view".split()},
+        **{k: (0, "pcount") for k in "storm curfew pickup dropoff".split()},
+    }
+    lines = []
+    for field, (lo, hi) in ranges.items():
+        i = header.index(field) + 1
+        lines.append(f"    if Packed[{i}]<{lo} or Packed[{i}]>{hi}:")
+        lines.append("        valid = 0")
+    return "\n".join(lines)
+
+
 def source():
     write = ["def save_game():", "    clear(Packed)"]
     read = [
@@ -67,6 +93,10 @@ def source():
         + "\n".join(write + read)
         + "\n"
         + logic.replace("HEADER_SIZE", str(len(header)))
+        .replace("HEADER_CHECKS", checks())
+        .replace("SPEED_INDEX", str(header.index("speed") + 1))
+        .replace("SCORE_INDEX", str(header.index("score") + 1))
+        .replace("DEMAND_INDEX", str(header.index("generated") + 1))
     )
 
 
@@ -116,6 +146,18 @@ def emit_word():
 def decode():
     clear(Packed)
     valid = 1
+    # Allow grouped manual entry and newlines from an exported text file.
+    if not length(token)>20000:
+        rawCode = token
+        token = ""
+        cursor = 0
+        for _ in range(length(rawCode)):
+            cursor += 1
+            symbol = letter(cursor,rawCode)
+            if not symbol==" " and not symbol=="\\n" and not symbol=="\\r" and not symbol=="\\t":
+                token = join(token,symbol)
+        symbol = ""
+        rawCode = ""
     codeLength = length(token)
     if codeLength>20000 or codeLength<8 or not letter(1,token)=="M" or not letter(2,token)=="A" or not letter(3,token)=="1" or not letter(4,token)=="-":
         valid = 0
@@ -161,11 +203,7 @@ def decode():
         if not factor==1 or not expected==countof(Packed) or Packed[1]<1 or Packed[1]>8 or pcount<2 or pcount>16 or acount>80:
             valid = 0
     if valid==1:
-        cursor = HEADER_SIZE+6+pcount*3
-        for _ in range(acount):
-            if Packed[cursor+1]>pcount or Packed[cursor+2]>pcount or Packed[cursor+6]>acount or Packed[cursor+5]>pcount+2:
-                valid = 0
-            cursor += 6
+        validate_fields()
     if valid==1:
         restore_game()
     else:
@@ -173,6 +211,60 @@ def decode():
     token = ""
     clear(Packed)
     last = clock
+
+def validate_fields():
+HEADER_CHECKS
+    if Packed[SPEED_INDEX]==2:
+        valid = 0
+    cursor = HEADER_SIZE
+    for _ in range(6):
+        cursor += 1
+        if Packed[cursor]>1:
+            valid = 0
+    for _ in range(pcount):
+        if Packed[cursor+1]<60 or Packed[cursor+1]>150 or not Packed[cursor+1]%30==0:
+            valid = 0
+        if Packed[cursor+2]<3 or Packed[cursor+2]>5 or Packed[cursor+3]>20000:
+            valid = 0
+        cursor += 3
+    firstFlight = cursor
+    flightIndex = 0
+    for _ in range(acount):
+        flightIndex += 1
+        sourcePort = Packed[cursor+1]
+        destPort = Packed[cursor+2]
+        seatCount = Packed[cursor+3]
+        twin = Packed[cursor+6]
+        if sourcePort>pcount or destPort>pcount or twin>acount or Packed[cursor+5]>pcount+2:
+            valid = 0
+        if (sourcePort==0 and destPort>0) or (sourcePort>0 and destPort==0) or (sourcePort>0 and sourcePort==destPort):
+            valid = 0
+        if seatCount<24 or seatCount>48 or not seatCount%12==0 or Packed[cursor+4]>60000:
+            valid = 0
+        if twin>0:
+            if twin==flightIndex or not Packed[firstFlight+twin*6]==flightIndex or sourcePort==0:
+                valid = 0
+        cursor += 6
+    counted = Packed[SCORE_INDEX]
+    for _ in range(pcount*pcount):
+        if Packed[cursor+2]>Packed[cursor+1]:
+            valid = 0
+        counted += Packed[cursor+1]
+        cursor += 2
+    flightIndex = 0
+    for _ in range(acount):
+        loaded = 0
+        for _ in range(pcount):
+            if Packed[cursor+2]>Packed[cursor+1]:
+                valid = 0
+            loaded += Packed[cursor+1]
+            cursor += 2
+        if loaded>Packed[firstFlight+flightIndex*6+3] or (loaded>0 and Packed[firstFlight+flightIndex*6+1]==0):
+            valid = 0
+        counted += loaded
+        flightIndex += 1
+    if not counted==Packed[DEMAND_INDEX]:
+        valid = 0
 
 def restore_counts():
     substep = elapsed - floor(elapsed * 10 + 0.000001) / 10

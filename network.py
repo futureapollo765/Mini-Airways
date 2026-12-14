@@ -239,6 +239,19 @@ def release():
         clear(SaveCode)
         token = ""
         mode = 6
+    if screen == 15 and abs(mx - 122) < 57 and abs(my + 104) < 17:
+        conceal(SaveCode)
+        savePage = 1
+        pageCount = ceiling(length(token) / 120)
+        mode = 17
+    if screen == 17 and abs(my + 104) < 17:
+        if abs(mx + 120) < 57 and savePage > 1:
+            savePage += -1
+        if abs(mx - 120) < 57 and savePage < pageCount:
+            savePage += 1
+        if abs(mx) < 57:
+            reveal(SaveCode)
+            mode = 15
     if screen == 16 and abs(mx) < 58 and abs(my + 104) < 17:
         mode = 13
     if screen == 6 and abs(mx + 107) < 65 and abs(my - 4) < 15:
@@ -819,6 +832,8 @@ def draw():
     if mode == 15:
         wear("save")
         stamp()
+    if mode == 17:
+        show_page()
     if mode == 16:
         wear("invalid")
         stamp()
@@ -922,6 +937,31 @@ def draw():
                 goto(-42, -39)
                 stamp()
     hide()
+
+
+def show_page():
+    # Works in the player even where Scratch's list export is unavailable.
+    wear("read")
+    stamp()
+    py = -66
+    px = -16
+    value = savePage
+    centered_number()
+    px = 16
+    value = pageCount
+    centered_number()
+    pageIndex = 0
+    pageStart = (savePage - 1) * 120
+    for _ in range(120):
+        if pageStart + pageIndex < length(token):
+            column = pageIndex % 24
+            goto(
+                -151.5 + 11 * column + 10 * floor(column / 4),
+                39 - floor(pageIndex / 24) * 20,
+            )
+            wear(join("glyph", letter(pageStart + pageIndex + 1, token)))
+            stamp()
+        pageIndex += 1
 
 
 def airspace():
