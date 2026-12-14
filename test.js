@@ -771,6 +771,35 @@ async function run() {
     v.week,
   );
   await snapshot();
+  // Keep the example text usable as a real, cross-player test fixture.
+  const example = fs
+    .readFileSync(
+      require("node:path").join(__dirname, "docs", "week-8.txt"),
+      "utf8",
+    )
+    .trim();
+  await load(example);
+  mode(1);
+  eq(v.paused, 1);
+  eq(v.view, 1);
+  eq(v.ports, 16);
+  eq(network(), 19);
+  eq(v.score, 4006);
+  eq(v.week, 8);
+  eq(v.day, 7);
+  eq(v.Seats[0], 48);
+  eq(v.Seats[v.Partner[0] - 1], 24);
+  assert.equal(await snapshot(), example);
+  click(108, 160);
+  until(() => v.mode == 4);
+  eq(v.week, 9);
+  eq(v.day, 1);
+  click(-89, -64);
+  mode(1);
+  eq(v.halls, 1);
+  until(() => v.score > 4006);
+  eq(v.generated, sum(v.Waiting) + sum(v.Load) + Number(v.score));
+  console.log("OK example export, restored network and week nine");
   vm.greenFlag();
   step(12);
   eq(rt.targets.length, 19);

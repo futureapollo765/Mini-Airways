@@ -1,0 +1,60 @@
+# Mini Airways
+
+Build a small island airline in Scratch 3. Draw your first route, keep the queues moving and decide which airport needs the next upgrade. This unofficial, offline project takes inspiration from [Mini Airways](https://miniairways.co/play). The island charts, artwork, interface, sound and Scratch scripts are original.
+
+**[Download Mini Airways.sb3](Mini%20Airways.sb3)** and open it with **File → Load from your computer** in the [Scratch editor](https://scratch.mit.edu/projects/editor/), or open the file in TurboWarp Desktop. Click the green flag, then **Start Game → New Game → Start network**. The game uses standard Scratch blocks and Pen. No build step is needed to play.
+
+![Home screen with Start Game, Settings and About](docs/home.png)
+
+## Your first week
+
+1. Drag from BAY to KAI. You can also tap BAY, choose **Connect** and tap KAI. Each new link uses one aircraft, one route permit and a gate at each airport.
+2. When another airport opens, connect it to the network. Passengers transfer automatically along the fastest available path. Only arrivals at their final destination count toward PAX.
+3. Tap an airport to inspect demand by destination. Amber starts at 70% capacity. A terminal that stays full for 20 simulation seconds ends the run.
+4. Tap a line or its midpoint to manage a flight. **Menu → Routes** works even when lines overlap. Add a second plane or apply a seat kit. On a paired route, **Other plane** switches the selected aircraft and **Recall other** brings the other aircraft back after landing. Recall the extra before rerouting.
+5. Each week supplies more aircraft and links. Choose a bonus aircraft, gate permit, terminal expansion or seat kit. Spend permits and expansions at an airport and kits on a plane.
+
+| Route map | 3D view |
+| --- | --- |
+| ![Eight active airports and a charter request](docs/chart.png) | ![The week-eight network with all 16 airports](docs/terrain.png) |
+
+*These previews replay the game's Pen commands at twice the stage resolution.*
+
+## Map and time controls
+
+| Action | Controls |
+| --- | --- |
+| Pause and plan | **Space** or the pause button. Use **3x** to toggle speed. |
+| Pan and zoom | Drag empty water in 2D or choose **Pan** in 3D. Arrow keys pan in both views. Use **− / +** or **Z / X** to zoom. |
+| Find an airport | Tap an edge dot to center that airport. **Locate** goes to the most urgent full terminal or the newest airport. |
+| Show the network | **Fit** or **F** restores the overview. **Reset** also resets the 3D camera. |
+| Inspect terrain | Choose **3D** or press **V**. Drag water in **Orbit** mode, or use **A / D** to rotate and **W / S** to tilt. |
+| Change preferences | Open **Settings** for labels, sound and reduced motion. **Guide → Events** explains disruptions and rewards. |
+
+Eight regions unlock with career deliveries. Each can expand to 16 airports. A lightning badge means flights slow down. A crescent pauses departures. Fly a passenger directly from the pickup to the destination before a charter expires to earn a seat kit. **Daily run** uses the local date. **Same seed** restarts the previous run. The logbook tracks local records and six milestones.
+
+## Save and resume
+
+- Choose **Menu → Save Game**. In the editor, right-click the **SaveCode** list and select **Export**. The visible row can be shortened with an ellipsis. The exported text contains the whole code.
+- Without list export, choose **Read code** and join the pages in order. Keep the `MA1-` prefix. Spaces and line breaks are optional.
+- Choose **Start Game → Load Game**, paste the complete code and press Enter. A valid network opens paused. Submit an empty answer to cancel. Damaged codes are checked before the running game is replaced.
+- Save before leaving a network or pressing the green flag. The flag starts a fresh session. Loading a code replaces the session's career, logbook, settings, network and camera. The camera position and angles are rounded. Nothing is uploaded by the game.
+
+**[Try the week-eight save](docs/week-8.txt)** to explore a full map. Copy its text into **Load Game**. It opens in 3D with 16 airports, 19 aircraft and 4,006 delivered passengers. Time is paused just before the next weekly supply. Check BAY and OAK before pressing Play.
+
+## Rebuild and test
+
+The editable SB3 is tracked alongside its generator. Rebuilding overwrites the SB3, so save any direct Scratch edits separately. Use Python 3.10 or later, a recent Node.js with npm and either Arial or Liberation Sans in regular and bold TTF files. Set `MA_FONT_DIR` if the generator cannot locate the fonts. The checked-in build uses Arial on macOS.
+
+```sh
+npm ci --ignore-scripts
+npm run build
+npm test
+```
+
+- `network.py` contains the simulation, menus, motion and route controls. `camera.py` projects world coordinates, flight arcs and elevation layers.
+- `art.py` draws the original artwork. `display.py` translates drawing operations to Pen lines and costume stamps. Sixteen transparent input targets remember quick airport presses. The separate clone renderer has been retired.
+- `codec.py` generates the MA1 encoder and decoder. `build.py` compiles a limited Python syntax into editable Scratch blocks, generates the chime and packages the assets.
+- `audit.py` checks the archive, asset hashes and sizes, block references, starting state and common privacy risks. `test.js` runs the packaged game in Scratch VM, including transfers, overload, replay, timing, navigation, save integrity and a 40-route stress case.
+
+To run the same checks against a local TurboWarp VM checkout, set `TURBOWARP_VM` to its module path. Set `TW_COMPILE=0` to also test the interpreter. No TurboWarp-only extension, cloud variable, online account or leaderboard is used. For publication, distribute the clean build produced by the generator so no play session or pasted code is included.
