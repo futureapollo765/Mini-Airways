@@ -624,28 +624,50 @@ async function run() {
     "OK map drag, zoom, locate, all 16 airports and path independence",
   );
   await snapshot();
-  reset();
-  v.ports = 8;
-  v.fleet = 40;
-  v.links = 20;
-  v.total = 20;
-  click(108, 160);
-  for (let i = 0; i < 8; i++) v.Limit[i] = 5;
-  for (let a = 1; a <= 8; a++)
-    for (let b = a + 1; b <= 8; b++)
-      if (b - a !== 1 && b - a !== 7) {
-        link(a, b);
-        v.service = v.active;
-        v.mode = 3;
-        click(-120, -104);
-      }
-  eq(network(), 40);
-  for (let i = 0; i < 40; i++) v.Progress[i] = 1;
-  tick();
-  tick();
 
+  // The upper bound is 16 airports with 5 gates apiece, 40 links
+  // and two shuttles per link. Build a regular graph at that limit.
+  reset();
+  click(108, 160);
+  v.ports = 16;
+  v.links = v.total = 40;
+  v.fleet = 80;
+  v.Limit.fill(5);
+  click(56, 160);
+  for (let a = 1; a <= 16; a++) {
+    for (const gap of a <= 8 ? [1, 2, 8] : [1, 2]) {
+      const b = ((a - 1 + gap) % 16) + 1;
+      link(a, b);
+      mode(1);
+      eq(v.message, 11);
+      v.service = v.active;
+      v.mode = 3;
+      click(-120, -104);
+    }
+  }
+  eq(network(), 80);
+  eq(v.links, 0);
+  eq(v.fleet, 0);
+  click(204, 160);
+  click(120, -39);
+  mode(9);
+  click(120, -104);
+  eq(v.directoryPage, 1);
+  click(-138, 48);
+  mode(3);
+  eq(v.service, 41);
+  click(0, -104);
+  mode(1);
+  click(108, 160);
+  until(() => v.elapsed >= 23.5);
+  assert(v.score > 0);
+  click(108, 160);
+  click(-91, 160);
+  eq(network(), 80);
   await snapshot();
-  console.log("OK 40 aircraft");
+  eq(network(), 80);
+  eq(v.generated, sum(v.Waiting) + sum(v.Load) + Number(v.score));
+  console.log("OK capacity, directory page two and 80 aircraft in 3D");
 
   // Start with the normal resources. Only fix the random stream.
   // Play through the outer islands using the same controls as a player.

@@ -1,6 +1,6 @@
 """Compile a small Python subset to editable Scratch 3 stacks."""
 
-import ast as a, json, hashlib, zipfile, subprocess
+import ast as a, base64, hashlib, io, json, math, os, struct, subprocess, wave, zipfile
 from art import images
 from pathlib import Path
 import display, codec
@@ -47,7 +47,6 @@ def target(name, stage=False):
 
 stage = target("Stage", True)
 sprite = target("Dispatch")
-import wave, io, struct, math
 
 buf = io.BytesIO()
 with wave.open(buf, "wb") as wavefile:
@@ -73,17 +72,69 @@ sprite["sounds"].append(
         format="",
     )
 )
-data = subprocess.check_output(
-    [
-        "node",
-        "-e",
-        """const {Resvg}=require('@resvg/resvg-js');for(const svg of JSON.parse(require('fs').readFileSync(0,'utf8')))console.log(new Resvg(svg,{ font:{loadSystemFonts:false,fontDirs:["/System/Library/Fonts/Supplemental"]},fitTo:{mode:'zoom',value:2}}).render().asPng().toString('base64'))""",
-    ],
-    input=json.dumps(list(images.values())).encode(),
-)
-import base64
 
-for name, line in zip(images, data.splitlines()):
+
+def fonts():
+    # A missing typeface otherwise produces transparent text stamps.
+    custom = os.environ.get("MA_FONT_DIR")
+    locations = (
+        [Path(custom)]
+        if custom
+        else [
+            Path("/System/Library/Fonts/Supplemental"),
+            Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts",
+            Path("/usr/share/fonts/truetype/msttcorefonts"),
+            Path("/usr/share/fonts/truetype/liberation2"),
+            Path("/usr/share/fonts/truetype/liberation"),
+            Path("/usr/share/fonts/liberation-sans"),
+        ]
+    )
+    for folder in locations:
+        if not folder.is_dir():
+            continue
+        files = {f.name.lower(): str(f) for f in folder.glob("*.ttf")}
+        for family, regular, bold in [
+            ("Arial", "arial.ttf", "arial bold.ttf"),
+            ("Arial", "arial.ttf", "arialbd.ttf"),
+            ("Arial", "arial.ttf", "arial_bold.ttf"),
+            (
+                "Liberation Sans",
+                "liberationsans-regular.ttf",
+                "liberationsans-bold.ttf",
+            ),
+        ]:
+            if regular in files and bold in files:
+                return family, [files[regular], files[bold]]
+    raise RuntimeError(
+        "Set MA_FONT_DIR to a folder with Arial or Liberation Sans regular and bold TTF files."
+    )
+
+
+family, files = fonts()
+renderer = """
+const {Resvg} = require('@resvg/resvg-js');
+const {files, images} = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+for (const svg of images) {
+  const image = new Resvg(svg, {
+    font: {loadSystemFonts: false, fontFiles: files},
+    fitTo: {mode: 'zoom', value: 2}
+  });
+  console.log(image.render().asPng().toString('base64'));
+}
+"""
+data = subprocess.check_output(
+    ["node", "-e", renderer],
+    input=json.dumps(
+        {
+            "files": files,
+            "images": [
+                svg.replace('font-family="Arial"', f'font-family="{family}"')
+                for svg in images.values()
+            ],
+        }
+    ).encode(),
+)
+for name, line in zip(images, data.splitlines(), strict=True):
     if name.startswith("line"):
         continue
     raw = base64.b64decode(line)

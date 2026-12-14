@@ -1,4 +1,4 @@
-"""Release checks for the two self-contained, offline SB3 archives."""
+"""Check the offline Pen project, its asset references and publication metadata."""
 
 import hashlib
 import json
@@ -27,7 +27,17 @@ def scan(name, raw):
 for path in Path(".").iterdir():
     if path.is_file() and path.suffix != ".sb3" and path.name != "audit.py":
         scan(path.name, path.read_bytes())
-for label in ["Mini Airways.sb3"]:
+for path in Path("docs").rglob("*"):
+    if path.is_file():
+        if path.suffix == ".png":
+            assert not any(
+                k in path.read_bytes() for k in (b"eXIf", b"iTXt", b"tEXt", b"zTXt")
+            ), path.name
+        else:
+            scan(path.name, path.read_bytes())
+
+
+def audit(label):
     with zipfile.ZipFile(label) as z:
         assert z.testzip() is None
         raw = z.read("project.json")
@@ -65,6 +75,15 @@ for label in ["Mini Airways.sb3"]:
             blocks = target["blocks"]
             assert ids.isdisjoint(blocks)
             ids.update(blocks)
+            definitions = [
+                b["mutation"]["proccode"]
+                for b in blocks.values()
+                if b["opcode"] == "procedures_prototype"
+            ]
+            assert len(definitions) == len(set(definitions))
+            for b in blocks.values():
+                if b["opcode"] == "procedures_call":
+                    assert b["mutation"]["proccode"] in definitions
             roots = [k for k, v in blocks.items() if v["topLevel"]]
             seen = set()
 
@@ -108,3 +127,6 @@ for label in ["Mini Airways.sb3"]:
             len(expected) - 1,
             "unique assets",
         )
+
+
+audit("Mini Airways.sb3")

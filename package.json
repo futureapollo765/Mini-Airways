@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "build": "python3 build.py",
-    "test": "node test.js"
+    "test": "python3 audit.py && node test.js",
+    "audit:project": "python3 audit.py"
   },
   "devDependencies": {
     "@resvg/resvg-js": "2.6.2",
