@@ -4,10 +4,18 @@ import ast
 
 pen = """
 def place():
-    native_wear(artwork)
-    native_turn(heading)
-    native_size(zoom*scale/100)
-    native_ghost(alpha)
+    if not artwork==lastArt:
+        native_wear(artwork)
+        lastArt = artwork
+    if not heading==lastHeading:
+        native_turn(heading)
+        lastHeading = heading
+    if not zoom*scale==lastSize:
+        native_size(zoom*scale/100)
+        lastSize = zoom*scale
+    if not alpha==lastAlpha:
+        native_ghost(alpha)
+        lastAlpha = alpha
     native_goto(drawX*zoom/100+offsetX,drawY*zoom/100+offsetY)
     native_stamp()
 

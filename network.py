@@ -8,6 +8,7 @@ def start():
     token = ""
     reduced = 0
     previous = -1
+    still = 0
     previousRegion = 0
     flyby = 0.44
 
@@ -53,6 +54,15 @@ def frame():
     if dt < 0:
         dt = 0
     realTime = dt
+    still += dt
+    if held == 1 or tap == 1 or captured > 0 or down or key("any"):
+        still = 0
+    if not pointerX == mx or not pointerY == my or abs(driftX) + abs(driftY) > 0.2:
+        still = 0
+    pointerX = mx
+    pointerY = my
+    if messageTime > 0 and not messageTime > dt:
+        still = 0
     if messageTime > 0:
         messageTime = messageTime - dt
     if space():
@@ -100,8 +110,16 @@ def frame():
     else:
         driftX = 0
         driftY = 0
+    if not previous == mode or not previousRegion == region:
+        still = 0
     motion()
-    draw()
+    # Pen persists without restamping every island or every page of a save.
+    # Give the VM a redraw boundary on still frames without changing the ink.
+    if still > 0.85 and ((mode == 1 and paused == 1) or (mode == 17 and spring == 0)):
+        show()
+        hide()
+    else:
+        draw()
 
 
 def begin():
@@ -801,6 +819,10 @@ def centered_number():
 
 
 def draw():
+    lastArt = ""
+    lastHeading = -999
+    lastAlpha = -999
+    lastSize = -999
     erase()
     show()
     zoom = 100

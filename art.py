@@ -691,4 +691,13 @@ for band in range(10):
         if layer > 3:
             profile += path(f"M-36 {-0.56*y} Q-15 {-1.12*y} 9 {-0.93*y}", edge, 1.8)
         save(f"stratum{band}_{layer}", 100, 100, profile)
+    shoreline = ""
+    for n in range(4):
+        rx = 48 - 5 * n
+        ry = rx * squash
+        depth = (9 - 3 * n) * math.cos(math.radians(22 + band * 6))
+        name = "coast" + str(n)
+        shoreline += wash(name, palette[n], shadow[n])
+        shoreline += f'<ellipse cy="{depth}" rx="{rx}" ry="{ry}" fill="url(#{name})"/>'
+    save(f"shore{band}", 100, 100, shoreline)
 save("hit", 50, 50, ring(0, 0, 24, ink, ink))

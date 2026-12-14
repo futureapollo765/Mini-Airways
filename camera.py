@@ -13,6 +13,7 @@ def reset_camera():
     view = 0
     panMode = 0
     orbitKey = 0
+    sortedAt = -1
     clear(Depth)
     clear(Order)
     for _ in range(16):
@@ -209,9 +210,7 @@ def draw_route():
     if not Change[r] == 0:
         style = 1
     arc_height()
-    segments = 1
-    if view == 1:
-        segments = 12
+    segment_count()
     legX = X[a]
     legY = Y[a]
     seg = 0
@@ -245,9 +244,7 @@ def pick_line():
             a = From[r]
             b = To[r]
             arc_height()
-            segments = 1
-            if view == 1:
-                segments = 12
+            segment_count()
             legX = X[a]
             legY = Y[a]
             seg = 0
@@ -317,37 +314,47 @@ def arc_height():
     apex = (29 + Duration[r] * 1.5) * magnify * rise
 
 
+def segment_count():
+    segments = 1
+    if view == 1:
+        segments = 12
+        if apex < 36:
+            segments = 8
+        if apex < 18:
+            segments = 6
+
+
+def sort_islands():
+    # Panning translates every depth by the same amount. Only yaw and
+    # the region change the relative order of the sixteen islands.
+    sortedAt = orbit
+    candidate = 0
+    for _ in range(16):
+        candidate += 1
+        rank = 1
+        other = 0
+        for _ in range(16):
+            other += 1
+            if Depth[other] > Depth[candidate] or (
+                Depth[other] == Depth[candidate] and other < candidate
+            ):
+                rank += 1
+        Order[rank] = candidate
+
+
 def relief():
     wear("deep")
     goto(0, 0)
     stamp()
-    # Painter's order, from the farthest island to the nearest.
-    rank = 0
-    clear(Visible)
-    for _ in range(16):
-        rank += 1
-        if abs(X[rank]) < 240 + 85 * magnify and abs(Y[rank]) < 150 + 90 * magnify:
-            append(Visible, rank)
-    depthIndex = 0
-    for _ in range(countof(Visible)):
-        depthIndex += 1
-        candidate = Visible[depthIndex]
-        rank = 1
-        other = 0
-        for _ in range(countof(Visible)):
-            other += 1
-            test = Visible[other]
-            if Depth[test] > Depth[candidate] or (
-                Depth[test] == Depth[candidate] and test < candidate
-            ):
-                rank += 1
-        Order[rank] = candidate
+    if not sortedAt == orbit:
+        sort_islands()
     band = round((pitch - 22) / 6)
     k = 0
-    for _ in range(countof(Visible)):
+    for _ in range(16):
         k += 1
         island = Order[k]
-        terrain()
+        if abs(X[island]) < 240 + 85 * magnify and abs(Y[island]) < 150 + 90 * magnify:
+            terrain()
     scale = 100
 
 
@@ -362,11 +369,18 @@ def terrain():
     away = sin(bearing) * magnify * foreshorten
     radius = 31 + (island * 11 + region * 13) % 15
     layer = 0
-    # Connected lobes form the shoreline. Each level is drawn across
-    # all lobes before moving up to the next contour.
-    for _ in range(4):
-        wear(join(join(join("stratum", band), "_"), layer))
-        z = (layer * 3 - 9) * rise * magnify
+    # When the four shore contours are only a pixel apart, combine them
+    # into a single section for each lobe. Peaks keep their own heights.
+    layers = 4
+    if magnify < 0.8:
+        layers = 1
+    for _ in range(layers):
+        if layers == 1:
+            wear(join("shore", band))
+            z = 0
+        else:
+            wear(join(join(join("stratum", band), "_"), layer))
+            z = (layer * 3 - 9) * rise * magnify
         goto(baseX, baseY + z)
         scale = (radius + 10 - layer * 5) * magnify * 2
         stamp()

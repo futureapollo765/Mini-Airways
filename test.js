@@ -22,13 +22,15 @@ async function run() {
   );
   // The TurboWarp compiler can inline Pen blocks. Observe costume choices
   // on the Dispatch sprite in both runtimes, before stamping.
-  let glyphs = "",
+  let choices = 0,
+    glyphs = "",
     artwork = v.artwork;
   Object.defineProperty(fields.Vartwork, "value", {
     get() {
       return artwork;
     },
     set(name) {
+      choices++;
       artwork = name;
       if (typeof name === "string" && name.startsWith("glyph"))
         glyphs += name.slice(5);
@@ -565,6 +567,10 @@ async function run() {
     ),
   ];
   assert(v.apex > 30);
+  step(50);
+  const settled = choices;
+  step(6);
+  eq(choices, settled, "a paused map should retain its ink");
   quickTap(204, 160);
   mode(6);
   quickTap(-60, -90);
