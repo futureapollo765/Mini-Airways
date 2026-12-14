@@ -47,12 +47,7 @@ async function run() {
   }
   vm.greenFlag();
   for (let warm = 0; warm < 10; warm++) tick();
-  console.log(
-    "targets",
-    rt.targets.length,
-    "used",
-    rt.getTargetForStage().variables.Vused?.value,
-  );
+  assert.equal(rt.targets.length, 19);
   const eq = (a, b, label = "") =>
     assert.equal(+a, +b, label + " expected " + b + " got " + a);
   const mode = (b) => eq(v.mode, b, "screen");
@@ -228,7 +223,7 @@ async function run() {
   click(0, -62);
   eq(v.Capacity[0], 90);
   until(() => v.mode == 7);
-  assert(v.warning > 20);
+  eq(v.warning, 20, "20 seconds at capacity");
   let initial = v.initial;
   click(-60, -90);
   mode(1);
@@ -307,6 +302,36 @@ async function run() {
     network();
   }
   console.log("OK all charts, shortest paths, gate rejection");
+  // Replay equal simulated time with identical starting state. Check the
+  // airport opening, demand generator and flights, not just the clock.
+  const clockTrial = (speed, frames, delta) => {
+    reset();
+    click(108, 160);
+    link(1, 2);
+    if (speed === 3) click(155, 160);
+    v.seed = 314159;
+    v.elapsed = 0;
+    v.paused = 0;
+    for (let i = 0; i < frames; i++) tick(delta);
+    mode(1);
+    eq(Math.round(v.elapsed * 1000), 45000);
+    return JSON.stringify([
+      v.seed,
+      v.day,
+      v.ports,
+      v.generated,
+      v.score,
+      v.Waiting,
+      v.Load,
+      v.Progress,
+      v.Queue,
+      v.Cargo,
+    ]);
+  };
+  const steady = clockTrial(1, 1350, 1 / 30);
+  assert.equal(clockTrial(3, 450, 1 / 30), steady);
+  assert.equal(clockTrial(3, 120, 0.125), steady);
+  console.log("OK equal traffic at 1x and 3x, 30 and 8 frames per second");
   reset();
   click(155, 160);
   v.seed = 314159;
@@ -337,10 +362,11 @@ async function run() {
     v.generated,
     sum(v.Waiting) + sum(v.Load) + Number(v.score),
   );
-  assert(+v.ports === 8);
-  eq(v.score, 464);
-  eq(v.deliveredVia, 208);
-  eq(v.generated, 865);
+  mode(7);
+  eq(v.ports, 7);
+  eq(v.score, 383);
+  eq(v.deliveredVia, 164);
+  eq(v.generated, 686);
   const load = async (code) => {
     vm.greenFlag();
     step(6);
@@ -541,11 +567,79 @@ async function run() {
   tick();
 
   await snapshot();
+  console.log("OK 40 aircraft");
+
+  // Start with the normal resources. Only fix the random stream.
+  // Play through the outer islands using the same controls as a player.
+  reset();
+  v.seed = 314159;
+  const hubs = [0, 0, 1, 1, 1, 2, 4, 2, 5, 4, 5, 3, 7, 10, 9, 8, 6];
+  const upgrades = {
+    2: ["seats", 1, 2],
+    3: ["seats", 1, 2],
+    4: ["hall", 1],
+    5: ["hall", 2],
+    6: ["plane", 1, 2],
+    7: ["plane", 2, 5],
+    8: ["plane", 1, 4],
+  };
+  let opened = 1;
+  click(155, 160);
+  for (let frame = 0; frame < 8100 && v.score < 4000; frame++) {
+    assert.notEqual(+v.mode, 7, "premature overflow at " + v.elapsed);
+    if (+v.mode === 4) {
+      const [kind, a, b] = upgrades[v.week];
+      click(kind === "seats" ? 89 : -89, kind === "plane" ? 18 : -64);
+      click(108, 160);
+      if (kind === "hall") {
+        click(...pos(a));
+        mode(2);
+        click(0, -62);
+        eq(v.Capacity[a - 1], 90);
+      } else {
+        route(a, b);
+        mode(3);
+        click(-120, kind === "plane" ? -104 : -62);
+        eq(v.message, 11);
+      }
+      click(108, 160);
+    }
+    if (v.ports > opened) {
+      opened = +v.ports;
+      click(108, 160);
+      click(56, 160);
+      link(hubs[opened], opened);
+      if (opened === 8) link(3, 7);
+      eq(v.Gates[opened - 1], 1, "connected airport " + opened);
+      click(108, 160);
+      network();
+    }
+    tick(1 / 30);
+    eq(
+      v.generated,
+      sum(v.Waiting) + sum(v.Load) + Number(v.score),
+      "all passengers accounted for",
+    );
+  }
+  mode(1);
+  eq(v.ports, 16);
+  assert(v.Gates.every((n) => n > 0));
+  eq(network(), 19);
+  assert(v.score >= 4000);
+  console.log(
+    "OK full playthrough",
+    v.ports,
+    "airports",
+    v.score,
+    "delivered in week",
+    v.week,
+  );
+  await snapshot();
   vm.greenFlag();
   step(12);
   eq(rt.targets.length, 19);
   mode(10);
-  console.log("OK 40 aircraft, green-flag cleanup");
+  console.log("OK green-flag cleanup");
   vm.stopAll();
   const archive = await vm.saveProjectSb3();
   const restored = new VM();

@@ -26,9 +26,13 @@ def source():
         "    begin()",
     ]
     for i, k in enumerate(header, 1):
-        write.append(
-            f"    append(Packed,round(({k}+{bias.get(k,0)})*{scale.get(k,1)}))"
-        )
+        if k == "elapsed":
+            # Rounding a partial frame up could skip the next simulation tick.
+            write.append("    append(Packed,floor(elapsed*1000+0.0001))")
+        else:
+            write.append(
+                f"    append(Packed,round(({k}+{bias.get(k,0)})*{scale.get(k,1)}))"
+            )
         read.append(f"    {k} = Packed[{i}]/{scale.get(k,1)}-{bias.get(k,0)}")
     read.append(f"    cursor = {len(header)}")
     for n, keys in groups:
@@ -171,11 +175,15 @@ def decode():
     last = clock
 
 def restore_counts():
+    substep = elapsed - floor(elapsed * 10 + 0.000001) / 10
     Waiting[1] = 0
     Waiting[2] = 0
     i = 0
     for _ in range(ports):
         i += 1
+        if Alarm[i]>warning:
+            warning = Alarm[i]
+            danger = i
         j = 0
         for _ in range(ports):
             j += 1

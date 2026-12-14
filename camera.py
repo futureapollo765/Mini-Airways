@@ -232,7 +232,12 @@ def draw_route():
 
 
 def draw_flight():
-    fraction = Progress[r] / Duration[r]
+    previewStep = substep
+    if From[r] == storm or To[r] == storm:
+        previewStep = substep * 0.55
+    fraction = (Progress[r] + previewStep) / Duration[r]
+    if fraction > 1:
+        fraction = 1
     dx = X[b] - X[a]
     dy = Y[b] - Y[a]
     fx = X[a] + dx * fraction

@@ -85,8 +85,7 @@ def frame():
             moving = 0
             dragMap = 0
     if mode == 1 and paused == 0 and reroute == 0:
-        dt = dt * speed
-        simulate()
+        advance_time()
     if mode == 1:
         camera()
     else:
@@ -167,6 +166,7 @@ def begin():
     week = 1
     day = 1
     elapsed = 0
+    substep = 0
     nextDay = 14
     nextPort = 14
     spawn = 1
@@ -488,7 +488,7 @@ def connect():
 def measure():
     dx = WorldX[To[r]] - WorldX[From[r]]
     dy = WorldY[To[r]] - WorldY[From[r]]
-    Duration[r] = sqrt(dx * dx + dy * dy) / 17
+    Duration[r] = round(sqrt(dx * dx + dy * dy) * 1000 / 17) / 1000
 
 
 def plan():
@@ -583,7 +583,8 @@ def land():
         message = 15
         messageTime = 4
     Load[r] = 0
-    Progress[r] = -1
+    # Preserve the part of this step spent on the ground after landing.
+    Progress[r] = round((Progress[r] - Duration[r]) * 1000) / 1000 - 1
     From[r] = dest
     To[r] = origin
     if Change[r] < 0:
@@ -623,14 +624,30 @@ def land():
     Change[r] = 0
 
 
+def advance_time():
+    # Use the same simulation ticks at 1x and 3x on fast and slow players.
+    # Keep the fraction for interpolating flights and saving between ticks.
+    tickNumber = floor(elapsed * 10 + 0.000001)
+    stepCount = floor((elapsed + realTime * speed) * 10 + 0.000001) - tickNumber
+    substep = elapsed + realTime * speed - (tickNumber + stepCount) / 10
+    dt = 0.1
+    for _ in range(stepCount):
+        if mode == 1:
+            tickNumber += 1
+            elapsed = tickNumber / 10
+            simulate()
+    if not mode == 1:
+        substep = 0
+    elapsed = tickNumber / 10 + substep
+
+
 def simulate():
-    elapsed += dt
     if charter > 0:
-        charter = charter - dt
+        charter = round((charter - dt) * 10) / 10
         if not charter > 0:
             message = 16
             messageTime = 3
-    if elapsed > nextDay:
+    if not elapsed < nextDay:
         day += 1
         nextDay += 14
         storm = 0
@@ -658,7 +675,7 @@ def simulate():
             mode = 4
             chosen = 0
             reroute = 0
-    if elapsed > nextPort and ports < 16 and not (ports == 8 and week < 4):
+    if not elapsed < nextPort and ports < 16 and not (ports == 8 and week < 4):
         ports += 1
         opening = ports
         pulse = 0
@@ -670,15 +687,16 @@ def simulate():
             nextPort = elapsed + 68
         message = 5
         messageTime = 4
-    spawn = spawn - dt
-    if spawn < 0:
-        spawn = 1.7 / (1 + (week - 1) * 0.16)
+    spawn = round((spawn - dt) * 1000) / 1000
+    if not spawn > 0:
+        interval = 1.7 / (1 + (week - 1) * 0.16)
         if ports > 8:
-            spawn = 1.5 - (ports - 9) * 0.04
+            interval = 1.84 - (ports - 9) * 0.04
             if week > 10:
-                spawn = spawn / (1 + (week - 10) * 0.08)
-        if spawn < 0.32:
-            spawn = 0.32
+                interval = interval / (1 + (week - 10) * 0.08)
+        if interval < 0.32:
+            interval = 0.32
+        spawn += round(interval * 1000) / 1000
         generated += ports
         i = 0
         for _ in range(ports):
@@ -701,12 +719,13 @@ def simulate():
                 advance = 0
             if To[r] == storm or From[r] == storm:
                 advance = advance * 0.55
-            if Progress[r] < 0 and not Progress[r] + advance < 0:
+            nextProgress = round((Progress[r] + advance) * 1000) / 1000
+            if Progress[r] < 0 and not nextProgress < 0:
                 if dirty == 1:
                     plan()
                 board()
-            Progress[r] = Progress[r] + advance
-            if Progress[r] > Duration[r]:
+            Progress[r] = nextProgress
+            if not Progress[r] < Duration[r]:
                 land()
     warning = 0
     i = 0
@@ -715,11 +734,11 @@ def simulate():
         if Waiting[i] < Capacity[i]:
             Alarm[i] = 0
         else:
-            Alarm[i] = Alarm[i] + dt
+            Alarm[i] = round((Alarm[i] + dt) * 10) / 10
             if Alarm[i] > warning:
                 warning = Alarm[i]
                 danger = i
-            if Alarm[i] > 20 and not mode == 7:
+            if not Alarm[i] < 20 and not mode == 7:
                 record()
                 mode = 7
 
