@@ -296,11 +296,15 @@ def release():
         mode = 10
     if screen == 8 and abs(my + 104) < 17 and abs(mx) < 57:
         mode = 0
-    if screen == 9 and abs(my + 104) < 17 and abs(mx) > 68 and abs(mx) < 177:
-        directoryPage = 1 - directoryPage
     if screen == 9:
-        if abs(my + 104) < 17 and abs(mx) < 57:
-            mode = 6
+        if abs(my + 104) < 17:
+            if abs(mx) < 57:
+                mode = 6
+            if total - links > 20:
+                if abs(mx - 120) < 57:
+                    directoryPage = 1
+                if abs(mx + 120) < 57:
+                    directoryPage = 0
         else:
             selecting = 1
             directory()
@@ -362,13 +366,21 @@ def release():
             mode = 9
     if screen == 3:
         if abs(my + 104) < 17 and abs(mx + 120) < 57:
-            add_plane()
+            if Partner[service] > 0:
+                service = Partner[service]
+            else:
+                add_plane()
         if abs(my + 104) < 17 and abs(mx - 120) < 57:
-            if Partner[service] > 0 and Change[service] == 0:
-                Change[Partner[service]] = -2
-                message = 9
+            if Partner[service] > 0:
+                message = 20
+                if Change[service] == 0 and Change[Partner[service]] == 0:
+                    Change[Partner[service]] = -2
+                    message = 19
                 messageTime = 3
-            mode = 1
+                mode = 1
+            else:
+                directoryPage = 0
+                mode = 9
         if abs(my + 104) < 17 and abs(mx) < 57:
             mode = 1
         if abs(my + 62) < 17:
@@ -408,8 +420,13 @@ def release():
             else:
                 kits += 1
             mode = 1
-    if screen == 5 and abs(my + 104) < 17 and abs(mx) < 57:
-        mode = 1
+    if (screen == 5 or screen == 18) and abs(my + 104) < 17:
+        if abs(mx) < 57:
+            mode = 1
+        if screen == 5 and abs(mx - 120) < 57:
+            mode = 18
+        if screen == 18 and abs(mx + 120) < 57:
+            mode = 5
     if (screen == 6 or screen == 7) and abs(my + 90) < 17:
         if abs(mx - 60) < 57:
             if screen == 6:
@@ -875,7 +892,11 @@ def draw():
     if mode == 8:
         logbook()
     if mode == 9:
-        wear(join("directory", directoryPage))
+        wear("directorySingle")
+        if total == links:
+            wear("directoryEmpty")
+        if total - links > 20:
+            wear(join("directory", directoryPage))
         stamp()
         directory()
     if mode == 0:
@@ -925,6 +946,9 @@ def draw():
         service_panel()
     if mode == 4:
         wear("reward")
+        stamp()
+    if mode == 18:
+        wear("events")
         stamp()
     if mode == 5:
         wear("help")
@@ -1080,9 +1104,15 @@ def draw_marker():
             goto(X[i], labelY)
             wear(join("code", i))
             stamp()
-    if i == curfew:
-        goto(X[i] + 18, Y[i] + 14)
+    if i == curfew or i == storm:
+        # Place the event badge above the opaque gauge and inside the map.
+        badgeX = X[i] + 20
+        if badgeX > 231:
+            badgeX = X[i] - 20
+        goto(badgeX, Y[i] + 9)
         wear("night")
+        if i == storm:
+            wear("bolt")
         stamp()
 
 
@@ -1204,14 +1234,19 @@ def terminal_panel():
 
 def service_panel():
     wear("route")
+    mate = Partner[service]
+    if mate > 0:
+        wear("paired")
     stamp()
-    if not Change[service] == 0:
+    if not Change[service] == 0 or (mate > 0 and not Change[mate] == 0):
         goto(0, 73)
         wear("queued")
         stamp()
-    if Partner[service] > 0:
+    if mate > 0:
         goto(120, 33)
-        wear("extra")
+        wear("extra1")
+        if mate < service:
+            wear("extra2")
         stamp()
     goto(-44, 33)
     wear(join("code", From[service]))
@@ -1278,6 +1313,10 @@ def directory():
             if mode == 9 and selecting == 0 and floor(index / 20) == directoryPage:
                 goto(cx, cy)
                 wear("chip0")
+                if not Change[i] == 0 or (
+                    Partner[i] > 0 and not Change[Partner[i]] == 0
+                ):
+                    wear("chip1")
                 stamp()
                 goto(cx - 21, cy)
                 wear(join("code", From[i]))

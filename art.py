@@ -264,6 +264,8 @@ for n, t in enumerate(
         "Charter expired",
         "Network restored   •   Press Play to continue",
         "Drag water to orbit   •   Choose Pan to move",
+        "The other plane will return after landing",
+        "A change is already scheduled on this link",
     ]
 ):
     save(
@@ -330,16 +332,32 @@ s += (
     + row(-104, ["Back"])
 )
 save("terminal", 480, 360, s)
-s = modal("Air service", "Tap a route midpoint to manage its aircraft.")
-s += (
-    txt(0, 33, "to", 12, dim)
-    + txt(-83, -6, "On board", 11, dim)
-    + txt(4, -6, "Seats", 11, dim)
-    + txt(91, -6, "Seconds", 11, dim)
-    + row(-62, ["Seats +12", "Reroute", "Close link"], destructive=2)
-    + row(-104, ["Add plane", "Back", "Recall"])
-)
-save("route", 480, 360, s)
+for paired in (0, 1):
+    s = modal(
+        "Air service",
+        (
+            "Seat upgrades apply to the selected plane."
+            if paired
+            else "The plane returns automatically after landing."
+        ),
+    )
+    s += (
+        txt(0, 33, "to", 12, dim)
+        + txt(-83, -6, "On board", 11, dim)
+        + txt(4, -6, "Seats", 11, dim)
+        + txt(91, -6, "Seconds", 11, dim)
+        + row(-62, ["Seats +12", "Reroute", "Close link"], destructive=2)
+        + row(
+            -104,
+            (
+                ["Other plane", "Back", "Recall other"]
+                if paired
+                else ["Add plane", "Back", "Routes"]
+            ),
+        )
+    )
+    save("paired" if paired else "route", 480, 360, s)
+
 for n, title, sub in [
     (
         "help",
@@ -366,7 +384,7 @@ for n, title, sub in [
             ]
         ):
             s += txt(0, 43 - i * 22, t, 11)
-        s += row(-104, ["Back"])
+        s += row(-104, ["Back"]) + button(120, -104, 111, "Events ›", gold)
     elif n == "options":
         s += (
             txt(0, 35, "PASSENGERS DELIVERED", 11, mint)
@@ -385,6 +403,20 @@ for n, title, sub in [
         )
     save(n, 480, 360, s)
 
+s = modal("Network events", "Open the menu to save a run or find a crowded route.")
+for j, text in enumerate(
+    [
+        "A full terminal ends the run after 20 seconds.",
+        "Locate centers a full terminal or the newest airport.",
+        "A storm slows flights. A moon marks a departure curfew.",
+        "Fly a passenger directly along a charter to earn a seat kit.",
+        "Each week adds planes and links. Pick one more bonus.",
+        "Add gates or seats from the airport or route panel.",
+    ]
+):
+    s += txt(0, 43 - j * 22, text, 11)
+s += button(-120, -104, 111, "‹ Controls", gold) + row(-104, ["Back"])
+save("events", 480, 360, s)
 s = modal("Logbook", "Session records   /   Best passenger totals")
 for i in range(3):
     s += txt(i * 110 - 110, 45, ["1st", "2nd", "3rd"][i], 11, gold)
@@ -409,8 +441,14 @@ save(
     "storm",
     62,
     62,
-    ring(0, 0, 29, "#8095bb", "#7394c333", 1.5)
-    + path("M-4 -10 L-10 3 -1 2 -6 12 9 -3 2 -3 7 -10Z", gold, 1, gold),
+    ring(0, 0, 29, "#8095bb", "#7394c333", 1.5),
+)
+save(
+    "bolt",
+    18,
+    18,
+    ring(0, 0, 8, "#8095bb", ink, 1)
+    + path("M0 -5 L-4 1 -0.3 1 -2 5 4 -1 0.5 -1 3 -5Z", gold, 0.75, gold),
 )
 save(
     "charter",
@@ -428,8 +466,26 @@ save(
     20,
     rect(0, 0, 254, 20, ink, 5) + txt(0, 0, "Change scheduled on arrival", 10, gold),
 )
+for j in (1, 2):
+    save(
+        "extra" + str(j),
+        83,
+        20,
+        rect(0, 0, 83, 20, ink, 7) + txt(0, 0, f"Plane {j} of 2", 10, mint),
+    )
 save(
-    "extra", 100, 18, rect(0, 0, 100, 18, ink, 5) + txt(0, 0, "Two aircraft", 10, mint)
+    "directorySingle",
+    480,
+    360,
+    modal("Route index", "Tap a route to manage its aircraft.") + row(-104, ["Back"]),
+)
+save(
+    "directoryEmpty",
+    480,
+    360,
+    modal("Route index", "No active routes")
+    + txt(0, 4, "Drag between two airports to open a route.", 12, mint)
+    + row(-104, ["Back"]),
 )
 for page in (0, 1):
     save(
@@ -440,7 +496,10 @@ for page in (0, 1):
             "Route index",
             f"Page {page+1} of 2    /    Tap a service to manage its flights.",
         )
-        + row(-104, ["‹ Page", "Back", "Page ›"]),
+        + row(-104, ["Back"])
+        + button(
+            -120 if page else 120, -104, 111, "‹ Previous" if page else "Next ›", gold
+        ),
     )
 for i in range(2):
     save(

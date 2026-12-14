@@ -207,7 +207,7 @@ def focus_alert():
 def draw_route():
     amount = 1 - (1 - Growth[r]) * (1 - Growth[r]) * (1 - Growth[r])
     style = 0
-    if not Change[r] == 0:
+    if not Change[r] == 0 or (Partner[r] > 0 and not Change[Partner[r]] == 0):
         style = 1
     arc_height()
     segment_count()
