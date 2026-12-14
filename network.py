@@ -9,6 +9,7 @@ def start():
     reduced = 0
     previous = -1
     previousRegion = 0
+    flyby = 0.44
 
     pressScale = 100
     pressVelocity = 0
@@ -205,6 +206,8 @@ def begin():
 def hit_test():
     hit = 0
     near = 26 * 26
+    if compact == 1:
+        near = 18 * 18
     h = 0
     for _ in range(ports):
         h += 1
@@ -757,7 +760,21 @@ def number():
         wear(join("d", value % 10))
         stamp()
         value = floor(value / 10)
-        px += -8
+        px += -8 * scale / 100
+
+
+def centered_number():
+    if value > 9:
+        px += 4 * scale / 100
+    if value > 99:
+        px += 4 * scale / 100
+    if value > 999:
+        px += 4 * scale / 100
+    if value > 9999:
+        px += 4 * scale / 100
+    if value > 99999:
+        px += 4 * scale / 100
+    number()
 
 
 def draw():
@@ -795,6 +812,8 @@ def draw():
         wear("choose")
         stamp()
     if mode == 14:
+        alpha = 0
+        zoom = 100
         wear("load")
         stamp()
     if mode == 15:
@@ -820,6 +839,8 @@ def draw():
         stamp()
         goto(-69, -77)
         wear("launch")
+        if career < Unlock[region]:
+            wear("locked")
         scale = pressScale
         stamp()
         scale = 100
@@ -889,10 +910,10 @@ def draw():
             goto(103, 4)
             wear(join("motion", reduced))
             stamp()
-            px = 8
-            py = 6
+            px = 0
+            py = 4
             value = score
-            number()
+            centered_number()
             wear("off")
             if labels == 0:
                 goto(-162, -39)
@@ -960,23 +981,33 @@ def draw_marker():
         tint = 1
     if Alarm[i] > 0:
         tint = 2
-    wear(join("port", tint))
-    stamp()
     px = X[i]
     py = Y[i]
     value = Waiting[i]
-    if value > 9:
-        px += 4
-    if value > 99:
-        px += 4
-    number()
-    if labels == 1:
-        labelY = Y[i] + 26
-        if labelY > 130:
-            labelY = Y[i] - 26
-        goto(X[i], labelY)
-        wear(join("code", i))
+    if compact == 1 and labels == 1:
+        wear(join("compact", tint))
         stamp()
+        goto(X[i], Y[i] + 6)
+        wear(join("tag", i))
+        stamp()
+        py += -5.5
+        centered_number()
+    else:
+        fillLevel = floor(10 * Waiting[i] / Capacity[i])
+        if Waiting[i] > 0 and fillLevel < 1:
+            fillLevel = 1
+        if fillLevel > 10:
+            fillLevel = 10
+        wear(join("gauge", fillLevel))
+        stamp()
+        centered_number()
+        if labels == 1:
+            labelY = Y[i] + 26
+            if labelY > 130:
+                labelY = Y[i] - 26
+            goto(X[i], labelY)
+            wear(join("code", i))
+            stamp()
     if i == curfew:
         goto(X[i] + 18, Y[i] + 14)
         wear("night")
@@ -1002,23 +1033,23 @@ def instruments():
         goto(155, 160)
         wear("fast")
         stamp()
-    py = -159
+    py = -166
     if view == 0:
-        px = -195
+        px = -210
         value = fleet
-        number()
-        px = -148
+        centered_number()
+        px = -163
         value = links
-        number()
-        px = -100
+        centered_number()
+        px = -115
         value = halls
-        number()
-        px = -52
+        centered_number()
+        px = -67
         value = permits
-        number()
-        px = -5
+        centered_number()
+        px = -20
         value = kits
-        number()
+        centered_number()
     tip = -1
     if messageTime > 0:
         tip = message
@@ -1240,6 +1271,7 @@ def motion():
         previous = mode
         previousRegion = region
     if reduced == 1:
+        fade = 0
         spring = 0
         velocity = 0
         slide = 0
@@ -1285,6 +1317,27 @@ def reset_badges():
 def home():
     wear("home")
     stamp()
+    if reduced == 0:
+        flyby = (flyby + realTime / 13) % 1
+    else:
+        flyby = 0.44
+    headingSide = 1
+    fraction = flyby
+    for _ in range(2):
+        flyX = -253 + 130 * fraction + 90 * fraction * fraction
+        flyY = 59 + 160 * fraction - 26 * fraction * fraction
+        if flyX > -245 and flyY < 186:
+            goto(headingSide * flyX, headingSide * flyY)
+            wear("airliner")
+            turn(
+                90
+                - atan((160 - 52 * fraction) / (130 + 180 * fraction))
+                + (1 - headingSide) * 90
+            )
+            stamp()
+        headingSide = -1
+        fraction = (flyby + 0.89) % 1
+    turn(90)
     goto(0, 90)
     wear("brand")
     stamp()

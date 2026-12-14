@@ -38,7 +38,9 @@ def ring(x, y, r, c, fill="none", w=1):
 
 def button(x, y, w, t, c=mint):
     if c == gold:
-        return rect(x, y, w, 31, "#2c455e", 10) + txt(x, y, t, 12, white)
+        return rect(x, y, w, 31, "#294158", 10) + txt(x, y, t, 12, white)
+    if c == red:
+        return rect(x, y, w, 31, "#3e3040", 10) + txt(x, y, t, 12, "#ffafa1")
     return rect(x, y, w, 31, c, 10) + txt(x, y, t, 12, ink)
 
 
@@ -55,38 +57,51 @@ def plane(x, y, s, angle, c=white):
     )
 
 
+def wash(name, upper, lower):
+    return f'<defs><linearGradient id="{name}" x1="0" y1="0" x2=".45" y2="1"><stop offset="0" stop-color="{upper}"/><stop offset="1" stop-color="{lower}"/></linearGradient></defs>'
+
+
 def chart(seed, points, transparent=False):
     rng = random.Random(seed)
-    out = "" if transparent else rect(0, 0, 480, 360, ink)
+    out = (
+        ""
+        if transparent
+        else wash("sea", "#112b41", "#081626") + rect(0, 0, 480, 360, "url(#sea)")
+    )
+    out += wash("land", "#24465c", "#172e44")
     for x in [] if transparent else range(-220, 221, 40):
         for y in range(-120, 121, 40):
-            out += rect(x, y, 2, 2, "#254059")
+            out += ring(x, y, 0.85, "none", "#2a455b")
     for x, y in points:
-        rx = rng.randint(38, 84)
-        ry = rng.randint(38, 69)
+        rx = rng.randint(45, 76)
+        ry = rng.randint(37, 57)
+        bearing = rng.uniform(-1.3, 1.3)
+        u, v = math.cos(bearing), math.sin(bearing)
+        phase = rng.uniform(0, 2 * math.pi)
         p = []
-        for i in range(80):
-            a = math.pi * i / 40
+        for i in range(96):
+            a = math.pi * i / 48
             r = (
-                0.8
-                + 0.14 * math.sin(a * 3 + seed)
+                0.84
+                + 0.14 * math.sin(3 * a + phase)
                 + 0.09 * math.cos(5 * a + x)
-                + rng.uniform(-0.1, 0.1)
+                + 0.05 * math.cos(8 * a + phase)
+                + 0.025 * math.sin(13 * a + seed)
+                + 0.016 * math.sin(19 * a + y)
             )
-            p.append(
-                (rx * r * math.cos(a) + ry * 0.4 * math.sin(a), ry * r * math.sin(a))
-            )
+            dx, dy = rx * r * math.cos(a), ry * r * math.sin(a)
+            p.append((dx * u - dy * v, dx * v + dy * u))
         for scale, col, fill in [
-            (1.23, "#12283e", "none"),
-            (1.1, "#162f46", "none"),
-            (1, "#30495d", "#1c3449"),
-            (0.71, "#233e54", "none"),
-            (0.5, "#233e54", "none"),
+            (1.18, "#1a364b", "none"),
+            (1.085, "#244358", "none"),
+            (1, "#346077", "url(#land)"),
+            (0.72, "#2b475c", "none"),
+            (0.50, "#294659", "none"),
         ]:
             out += path(
                 "M" + " ".join(f"{x+u*scale:.1f},{-y+v*scale:.1f}" for u, v in p) + "Z",
                 col,
-                0.8,
+                0.72,
                 fill,
             )
     return out
@@ -148,54 +163,83 @@ def layout(i):
     ] + outer
 
 
-for i in range(len(regions)):
-    land = chart(i + 1, layout(i))
-    card = land + rect(0, 0, 398, 310, ink, 24)
-    card += txt(0, 126, "I S L A N D    /    N E T W O R K", 10, mint)
-    card += txt(0, 83, "Mini Airways", 40) + txt(
-        0, 49, "Build a network. Keep the islands moving.", 13, dim
+def region_map(i):
+    # Miniature of the playable inner islands. The first two glow.
+    ports = [(-65 + x * 0.26, -9 + y * 0.24) for x, y in layout(i)[:8]]
+    (a, b), (c, d) = ports[:2]
+    r = path(f"M{a} {-b} L{c} {-d}", mint, 1.2)
+    for j, (x, y) in enumerate(ports):
+        if j < 2:
+            r += ring(x, y, 6, "none", "#67efd032") + ring(x, y, 3, mint, ink, 1.8)
+        else:
+            r += ring(x, y, 2.4, "none", "#57758c")
+    return r
+
+
+for i, region in enumerate(regions):
+    card = rect(0, 0, 396, 302, ink, 24)
+    card += txt(0, 125, "N E W    G A M E", 10, mint)
+    card += txt(0, 86, "Choose a region", 28) + txt(
+        0, 53, "Connect the islands and keep passengers moving.", 12, dim, weight=400
     )
     card += (
-        rect(0, -9, 340, 74, panel, 13)
-        + txt(-147, -9, "‹", 29, mint)
-        + txt(147, -9, "›", 29, mint)
+        rect(0, -9, 344, 78, panel, 15)
+        + path("M-144 2 L-151 9 -144 16 M144 2 L151 9 144 16", mint, 2)
+        + region_map(i)
     )
-    card += (
-        path("M-104 12 Q-64 -43 -23 6", mint, 1.6)
-        + ring(-104, -12, 4, mint, ink, 2)
-        + ring(-23, -6, 4, mint, ink, 2)
-        + plane(-56, 14, 0.86, 8)
-    )
-    card += txt(56, 1, regions[i], 16) + txt(
-        56,
-        -20,
+    card += txt(60, 2, region, 16) + txt(
+        60,
+        -19,
         ("01  /  STARTER" if i == 0 else f"0{i+1}  /  {thresholds[i]:,} PAX"),
         10,
         dim,
     )
     card += button(95, -77, 117, "Daily run", gold)
     card += (
-        txt(-140, -117, "CAREER", 10, dim)
-        + txt(15, -117, "BEST", 10, dim)
-        + txt(0, -140, "Unofficial Scratch edition   /   Local play", 9, dim)
-        + rect(138, -117, 66, 21, panel, 6)
+        txt(-132, -117, "CAREER", 10, dim)
+        + txt(9, -117, "BEST", 10, dim)
+        + rect(138, -117, 66, 23, panel, 7)
         + txt(138, -117, "Logbook", 11, mint)
     )
     save("menu" + str(i + 1), 480, 360, card)
-    if i == 0:
-        save("cover", 480, 360, card + button(-69, -77, 166, "Start network   ›"))
+save(
+    "locked",
+    170,
+    34,
+    rect(0, 0, 166, 31, panel, 10)
+    + txt(6, 0, "Locked", 12, dim)
+    + path("M-34 -1 V-4 A3.5 3.5 0 0 1 -27 -4 V-1", gold, 1.6)
+    + rect(-30.5, -2, 11, 8, gold, 2),
+)
 save("plane", 26, 26, plane(0, 0, 0.86, 0))
 for i, c in enumerate(codes, 1):
     save("code" + str(i), 34, 16, rect(0, 0, 34, 16, ink, 5) + txt(0, 0, c, 11))
 for i in range(10):
     save("d" + str(i), 9, 16, txt(0, 0, i, 12))
-for i, c in enumerate([mint, gold, red, white]):
+for i, c in enumerate([mint, gold, red]):
     save(
-        "port" + str(i),
-        40,
-        40,
-        ring(0, 0, 16, c, ink, 2) + ring(0, 0, 13, panel, panel),
+        "compact" + str(i),
+        34,
+        34,
+        rect(0, 0, 32, 31, c, 10) + rect(0, 0, 29.2, 28.2, ink, 8.5),
     )
+for i, code in enumerate(codes, 1):
+    save("tag" + str(i), 32, 12, txt(0, 0, code, 9, dim))
+for level in range(11):
+    c = mint if level < 7 else gold if level < 10 else red
+    gauge = ring(0, 0, 16, "#478b8f", ink, 1.6)
+    if level == 0:
+        gauge += ring(0, 16, 1.45, mint, mint, 0)
+    elif level == 10:
+        gauge += ring(0, 0, 16, red, "#412437", 2.6)
+    else:
+        a = level * math.pi / 5
+        gauge += path(
+            f"M0 -16 A16 16 0 {int(level>5)} 1 {16*math.sin(a)} {-16*math.cos(a)}",
+            c,
+            2.8,
+        )
+    save("gauge" + str(level), 40, 40, gauge)
 save("pick", 48, 48, ring(0, 0, 22, white, "none", 2))
 save("flight", 16, 16, ring(0, 0, 6, mint, ink, 1.5) + ring(0, 0, 1, mint, mint))
 for n, t in enumerate(
@@ -234,16 +278,23 @@ save("fast", 42, 26, rect(0, 0, 42, 26, gold, 6) + txt(0, 0, "3x", 11, ink))
 
 def modal(t, sub):
     return (
-        rect(0, 0, 480, 360, "#081628")
-        + rect(0, 0, 392, 272, panel, 19)
-        + txt(0, 102, t, 24)
-        + txt(0, 73, sub, 11, dim)
+        wash("sheet", "#1b344d", "#13263b")
+        + rect(0, 0, 394, 274, "#2c455b", 21)
+        + rect(0, 0, 392, 272, "url(#sheet)", 20)
+        + txt(0, 102, t, 23)
+        + txt(0, 73, sub, 12, dim, weight=400)
     )
 
 
-def row(y, labels):
+def row(y, labels, primary=None, destructive=None):
     return "".join(
-        button((i - (len(labels) - 1) / 2) * 120, y, 112, t, gold if i else mint)
+        button(
+            (i - (len(labels) - 1) / 2) * 120,
+            y,
+            111,
+            t,
+            mint if i == primary else red if i == destructive else gold,
+        )
         for i, t in enumerate(labels)
     )
 
@@ -274,7 +325,7 @@ s = (
 )
 s += (
     txt(0, 43, "PASSENGERS BY DESTINATION", 10, mint)
-    + row(-62, ["Connect", "Hall +30", "Gate +1"])
+    + row(-62, ["Connect", "Hall +30", "Gate +1"], primary=0)
     + row(-104, ["Back"])
 )
 save("terminal", 480, 360, s)
@@ -284,7 +335,7 @@ s += (
     + txt(-83, -6, "On board", 11, dim)
     + txt(4, -6, "Seats", 11, dim)
     + txt(91, -6, "Seconds", 11, dim)
-    + row(-62, ["Seats +12", "Reroute", "Close link"])
+    + row(-62, ["Seats +12", "Reroute", "Close link"], destructive=2)
     + row(-104, ["Add plane", "Back", "Recall"])
 )
 save("route", 480, 360, s)
@@ -318,8 +369,8 @@ for n, title, sub in [
     elif n == "options":
         s += (
             txt(0, 35, "PASSENGERS DELIVERED", 11, mint)
-            + button(-107, 4, 126, "Save Game")
-            + row(-90, ["Resume", "Main menu"])
+            + button(-107, 4, 126, "Save Game", gold)
+            + row(-90, ["Resume", "Main menu"], primary=0)
             + row(-39, ["Labels", "Sound", "Routes"])
         )
     else:
@@ -329,7 +380,7 @@ for n, title, sub in [
             + txt(112, 40, "Days", 11, dim)
             + txt(-95, -24, "Overflow at", 11, dim)
             + txt(58, -24, "Charters", 11, dim)
-            + row(-90, ["Same seed", "Main menu"])
+            + row(-90, ["Same seed", "Main menu"], primary=0)
         )
     save(n, 480, 360, s)
 
@@ -398,7 +449,7 @@ for i in range(2):
         rect(0, 0, 86, 23, ink, 6) + txt(0, 0, "–", 10, [mint, gold][i]),
     )
 
-save("base", 480, 360, rect(0, 0, 480, 360, ink))
+save("base", 480, 360, chart(35, [(-237, 108), (229, -86), (-200, -163), (166, 180)]))
 save("launch", 170, 34, button(0, 0, 166, "Start network   ›"))
 save("arrival", 48, 48, ring(0, 0, 22, mint, "none", 2))
 for i in range(2):
@@ -409,26 +460,37 @@ for i in range(2):
         rect(0, 0, 124, 23, ink, 7)
         + txt(0, 0, ["Motion  •  Full", "Motion  •  Reduced"][i], 10, mint),
     )
-# Title plate and separate pressable costumes
-home = chart(19, [(-225, 92), (-187, 8), (201, -103), (230, 95), (-172, -167)])
-home += path("M-248 121 Q-167 160 -111 94 T19 -110 Q96 -246 250 -126", "#29435c", 1.2)
-home += path("M-246 -150 Q-196 -85 -139 -89 M135 89 Q195 60 242 111", "#365573")
-for x, y in [(-184, -129), (166, -161), (-139, 89), (135, -89), (193, -81)]:
-    home += ring(x, y, 7, "#375b70") + ring(x, y, 2, mint, mint)
-home += plane(-195, 136, 0.85, -9, mint) + plane(181, -84, 0.8, 14)
+# Only the two edge flights move. Keep the title and button anchors fixed.
+home = chart(19, [(-238, 91), (-195, -36), (220, -112), (227, 84), (-157, -166)])
+home += path("M-253 -59 Q-188 -139 -33 -193 M253 59 Q188 139 33 193", "#375e72", 1.2)
+for t in [0.21, 0.69]:
+    x, y = -253 + 130 * t + 90 * t * t, 59 + 160 * t - 26 * t * t
+    for sign in [-1, 1]:
+        home += ring(sign * x, sign * y, 5, "#477188", ink) + ring(
+            sign * x, sign * y, 1.8, mint, mint
+        )
 logo = (
-    path("M-39 2 Q-24 -22 0 -10 T39 -3", mint, 2)
-    + ring(-39, -2, 3, mint, ink, 2)
-    + plane(9, -6, 1.18, 18)
+    path("M-40 7 Q-23 -13 9 -3", mint, 2.3)
+    + ring(-40, -7, 3, mint, ink, 2)
+    + plane(24, 1, 1.48, -18)
 )
-logo += txt(0, -45, "Mini Airways", 43, white)
-save("brand", 336, 100, f'<g transform="translate(0 -24)">{logo}</g>')
+logo += txt(0, -46, "Mini Airways", 41, white)
+save("brand", 336, 104, f'<g transform="translate(0 -28)">{logo}</g>')
 save("home", 480, 360, home)
-cover = home + f'<g transform="translate(0 -114)">{logo}</g>'
+save("airliner", 30, 30, plane(0, 0, 0.84, 0, "#91d7d0"))
+cover = home + f'<g transform="translate(0 -118)">{logo}</g>'
+for sign, t in [(1, 0.44), (-1, 0.33)]:
+    x, y = -253 + 130 * t + 90 * t * t, 59 + 160 * t - 26 * t * t
+    angle = -math.degrees(math.atan((160 - 52 * t) / (130 + 180 * t)))
+    cover += plane(
+        sign * x, sign * y, 0.84, angle + (180 if sign < 0 else 0), "#91d7d0"
+    )
 for j, t in enumerate(["Start Game", "Settings", "About"]):
     y = 3 - j * 47
     col = ink if j == 0 else white
-    face = rect(0, 0, 212, 38, [mint, panel, panel][j], 12) + txt(0, 0, t, 14, col)
+    face = rect(0, 0, 212, 38, mint if j == 0 else "#1c354c", 12) + txt(
+        0, 0, t, 14, col
+    )
     if j == 0:
         face += path("M-88 -6 L-79 0 -88 6Z", ink, 1, ink)
     if j == 1:
@@ -439,7 +501,7 @@ for j, t in enumerate(["Start Game", "Settings", "About"]):
         )
     if j == 2:
         face += ring(-84, 0, 7, mint) + txt(-84, 0, "i", 11, mint)
-    face += path("M83 -4L87 0 83 4", col, 1.6)
+    face += path("M83 -4L87 0 83 4", col if j == 0 else dim, 1.6)
     save("action" + str(j), 220, 44, face)
     cover += f'<g transform="translate(0 {-y})">{face}</g>'
 save("cover", 480, 360, cover)
@@ -469,7 +531,7 @@ for j, t in enumerate(
         "Use Menu / Save Game to keep a network.",
     ]
 ):
-    s += txt(0, 43 - j * 21, t, 11, white if j < 3 else dim)
+    s += txt(0, 43 - j * 21, t, 12, white if j < 3 else dim, weight=400)
 save("about", 480, 360, s + row(-104, ["Back"]))
 save(
     "choose",
@@ -477,7 +539,7 @@ save(
     360,
     modal("Start Game", "Create a network or continue from a save code.")
     + button(0, 27, 212, "New Game")
-    + button(0, -26, 212, "Load Game", white)
+    + button(0, -26, 212, "Load Game", gold)
     + row(-104, ["Back"]),
 )
 save(
@@ -520,7 +582,12 @@ hud = rect(0, 160, 480, 40, "#0f2033") + rect(0, -159, 480, 42, "#0f2033")
 for x, t in [(-212, "WK"), (-154, "DAY"), (-47, "PAX")]:
     hud += txt(x, 160, t, 10, dim)
 for x, t, w in [(56, "Fit", 36), (108, "II", 41), (155, "3x", 41), (204, "Menu", 45)]:
-    hud += rect(x, 160, w, 26, panel, 9) + txt(x, 160, t, 11)
+    hud += rect(x, 160, w, 26, panel, 9) + (
+        rect(x - 2.3, 160, 2.4, 10, white, 0.6)
+        + rect(x + 2.3, 160, 2.4, 10, white, 0.6)
+        if t == "II"
+        else txt(x, 160, t, 11)
+    )
 for x, t in [(32, "−"), (70, "+"), (122, "Locate"), (191, "Guide")]:
     hud += rect(x, -159, 32 if x < 100 else 60, 26, panel, 9) + txt(
         x, -159, t, 16 if x < 100 else 11, mint
@@ -529,10 +596,12 @@ for x, t in [
     (-210, "Fleet"),
     (-163, "Links"),
     (-115, "Hall"),
-    (-67, "Gates"),
-    (-20, "Seats"),
+    (-67, "Permits"),
+    (-20, "Kits"),
 ]:
-    hud += txt(x - 9, -159, t, 9, dim)
+    hud += txt(x, -151, t, 10, dim)
+    if x < -20:
+        hud += rect(x + 23.5, -159, 0.6, 21, "#284057")
 hud += rect(-91, 160, 36, 26, panel, 9) + txt(-91, 160, "3D", 11, mint)
 save("hud", 480, 360, hud)
 save("ortho", 38, 28, rect(0, 0, 36, 26, mint, 9) + txt(0, 0, "2D", 11, ink))

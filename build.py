@@ -442,7 +442,7 @@ B = sensor["blocks"]
 compile_stacks(a.parse(display.sensors))
 for section, keys in [
     ("lists", ["LX", "LY"]),
-    ("variables", ["Vmode", "Vports", "Vcaptured"]),
+    ("variables", ["Vmode", "Vports", "Vcaptured", "Vcompact"]),
 ]:
     for key in keys:
         stage[section][key] = targets[1][section].pop(key)

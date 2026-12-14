@@ -153,6 +153,9 @@ def fit():
 def project():
     # Rotate about the vertical world axis, then pitch the camera around
     # its horizontal axis. Orthographic scale keeps labels a constant size.
+    compact = 0
+    if magnify < 0.77 or (view == 1 and pitch < 38):
+        compact = 1
     east = 1
     north = 0
     foreshorten = 1
