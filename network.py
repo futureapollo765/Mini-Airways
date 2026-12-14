@@ -239,7 +239,7 @@ def hit_test():
         h += 1
         dx = mx - X[h]
         dy = my - Y[h]
-        if dx * dx + dy * dy < near:
+        if abs(X[h]) < 226 and abs(Y[h]) < 124 and dx * dx + dy * dy < near:
             hit = h
             near = dx * dx + dy * dy
 
@@ -489,20 +489,26 @@ def chart_input():
                     terminal = hit
                     mode = 2
                 else:
-                    r = 0
-                    near = 15 * 15
-                    for _ in range(active):
-                        r += 1
-                        if From[r] > 0:
-                            dx = (X[From[r]] + X[To[r]]) / 2 - mx
-                            arc_height()
-                            dy = (Y[From[r]] + Y[To[r]]) / 2 + apex - my
-                            if dx * dx + dy * dy < near:
-                                service = r
-                                mode = 3
-                                near = dx * dx + dy * dy
-                    if mode == 1:
-                        pick_line()
+                    pick_edge()
+                    if focus == 0:
+                        pick_route()
+
+
+def pick_route():
+    r = 0
+    near = 15 * 15
+    for _ in range(active):
+        r += 1
+        if From[r] > 0:
+            dx = (X[From[r]] + X[To[r]]) / 2 - mx
+            arc_height()
+            dy = (Y[From[r]] + Y[To[r]]) / 2 + apex - my
+            if dx * dx + dy * dy < near:
+                service = r
+                mode = 3
+                near = dx * dx + dy * dy
+    if mode == 1:
+        pick_line()
 
 
 def connect():
@@ -929,6 +935,8 @@ def draw():
         else:
             chart_land()
         airspace()
+        # The toolbar masks the lower edge of an arriving or departing tip.
+        advisories()
         goto(0, 0)
         wear("hud")
         stamp()
@@ -1152,6 +1160,9 @@ def instruments():
         px = -20
         value = kits
         centered_number()
+
+
+def advisories():
     tip = -1
     if messageTime > 0:
         tip = message

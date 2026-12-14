@@ -146,7 +146,9 @@ def fit():
     camY = 0
     magnify = 1
     if ports > 8:
+        # Leave the alert row below the southernmost compact marker.
         magnify = 0.52
+        camY = -27
     driftX = 0
     driftY = 0
 
@@ -198,10 +200,14 @@ def focus_alert():
     if focus == 0:
         focus = ports
     if focus > 0:
-        camX = WorldX[focus]
-        camY = WorldY[focus]
-        driftX = 0
-        driftY = 0
+        center_airport()
+
+
+def center_airport():
+    camX = WorldX[focus]
+    camY = WorldY[focus]
+    driftX = 0
+    driftY = 0
 
 
 def draw_route():
@@ -295,19 +301,42 @@ def draw_flight():
         stamp()
 
 
-def edge():
-    # An off-screen terminal gets a small dot, amber when disconnected.
+def edge_position():
     ratio = abs(X[i]) / 227
     if abs(Y[i]) / 126 > ratio:
         ratio = abs(Y[i]) / 126
-    if ratio > 1:
-        goto(X[i] / ratio, Y[i] / ratio)
-        wear("edge0")
-        if Gates[i] == 0 or Waiting[i] > Capacity[i] * 0.7:
-            wear("edge1")
-        if Alarm[i] > 0:
-            wear("edge2")
-        stamp()
+    edgeX = X[i] / ratio
+    edgeY = Y[i] / ratio
+
+
+def edge():
+    # An off-screen terminal gets a small dot, amber when disconnected.
+    edge_position()
+    goto(edgeX, edgeY)
+    wear("edge0")
+    if Gates[i] == 0 or Waiting[i] > Capacity[i] * 0.7:
+        wear("edge1")
+    if Alarm[i] > 0:
+        wear("edge2")
+    stamp()
+
+
+def pick_edge():
+    # Use the drawn dot instead of the projected airport outside the map.
+    focus = 0
+    if abs(mx) > 214 or abs(my) > 113:
+        near = 12 * 12
+        i = 0
+        for _ in range(ports):
+            i += 1
+            if not (abs(X[i]) < 226 and abs(Y[i]) < 124):
+                edge_position()
+                gap = (mx - edgeX) * (mx - edgeX) + (my - edgeY) * (my - edgeY)
+                if gap < near:
+                    near = gap
+                    focus = i
+    if focus > 0:
+        center_airport()
 
 
 def arc_height():

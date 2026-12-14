@@ -634,13 +634,21 @@ async function run() {
   v.fleet = 35;
   v.total = 36;
   v.links = 35;
+  // All the way out at RIO, the edge indicator lies at the upper left.
+  quickTap(-223, 126);
+  eq(v.X[15], 0);
+  eq(v.Y[15], 0);
+  mode(1);
+  click(56, 160);
   click(122, -159);
   eq(v.X[15], 0);
   eq(v.Y[15], 0);
   click(56, 160);
   eq(v.magnify, 0.52);
   for (let i = 1; i <= 16; i++) {
-    assert(Math.abs(v.X[i - 1]) < 210 && Math.abs(v.Y[i - 1]) < 118);
+    // Compact markers extend 16 units above and below their center.
+    assert(Math.abs(v.X[i - 1]) < 210);
+    assert(v.Y[i - 1] + 16 < 140 && v.Y[i - 1] - 16 > -112);
     if (i > 2) link(i - 1, i);
   }
   eq(network(), 15);

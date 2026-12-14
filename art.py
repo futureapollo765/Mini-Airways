@@ -407,7 +407,7 @@ s = modal("Network events", "Open the menu to save a run or find a crowded route
 for j, text in enumerate(
     [
         "A full terminal ends the run after 20 seconds.",
-        "Locate centers a full terminal or the newest airport.",
+        "Tap an edge dot to center a distant airport.",
         "A storm slows flights. A moon marks a departure curfew.",
         "Fly a passenger directly along a charter to earn a seat kit.",
         "Each week adds planes and links. Pick one more bonus.",
