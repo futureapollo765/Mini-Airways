@@ -65,8 +65,11 @@ def frame():
             held = 1
             if mode == 1:
                 hit_test()
+                start_drag()
                 if chosen == 0:
                     chosen = hit
+        if mode == 1:
+            drag_camera()
     else:
         if captured > 0 and mode == 1:
             if (held == 0 and chosen == 0) or (held == 1 and aimed == 0):
@@ -74,11 +77,21 @@ def frame():
             held = 1
         captured = 0
         if held == 1:
+            if mode == 1 and chosen == 0 and dragMap == 1:
+                drag_camera()
             held = 0
-            release()
+            if moving == 0 or not mode == 1 or chosen > 0 and aimed == 0:
+                release()
+            moving = 0
+            dragMap = 0
     if mode == 1 and paused == 0 and reroute == 0:
         dt = dt * speed
         simulate()
+    if mode == 1:
+        camera()
+    else:
+        driftX = 0
+        driftY = 0
     motion()
     draw()
 
@@ -92,6 +105,7 @@ def begin():
     pitch = 45
     view = 0
     magnify = 1
+    directoryPage = 0
     clear(Growth)
     clear(Partner)
     clear(Connecting)
@@ -181,6 +195,7 @@ def begin():
     generated = 6
     active = 0
     dirty = 0
+    reset_camera()
     Queue[2] = 3
     Queue[17] = 3
     Waiting[1] = 3
@@ -239,6 +254,8 @@ def release():
         mode = 10
     if screen == 8 and abs(my + 104) < 17 and abs(mx) < 57:
         mode = 0
+    if screen == 9 and abs(my + 104) < 17 and abs(mx) > 68 and abs(mx) < 177:
+        directoryPage = 1 - directoryPage
     if screen == 9:
         if abs(my + 104) < 17 and abs(mx) < 57:
             mode = 6
@@ -299,6 +316,7 @@ def release():
         if abs(mx) < 57:
             sound = 1 - sound
         if abs(mx - 120) < 57:
+            directoryPage = 0
             mode = 9
     if screen == 3:
         if abs(my + 104) < 17 and abs(mx + 120) < 57:
@@ -369,6 +387,8 @@ def chart_input():
     if my > 140:
         chosen = 0
         reroute = 0
+        if abs(mx - 56) < 20:
+            fit()
         if abs(mx - 108) < 22:
             paused = 1 - paused
         if abs(mx - 155) < 22:
@@ -377,8 +397,12 @@ def chart_input():
             mode = 6
     else:
         if my < -138:
-            chosen = 0
-            reroute = 0
+            if abs(mx - 32) < 18:
+                magnify = magnify / 1.25
+            if abs(mx - 70) < 18:
+                magnify = magnify * 1.25
+            if abs(mx - 122) < 27:
+                focus_alert()
             if abs(mx - 191) < 35:
                 mode = 5
         else:
@@ -452,8 +476,8 @@ def connect():
 
 
 def measure():
-    dx = X[To[r]] - X[From[r]]
-    dy = Y[To[r]] - Y[From[r]]
+    dx = WorldX[To[r]] - WorldX[From[r]]
+    dy = WorldY[To[r]] - WorldY[From[r]]
     Duration[r] = sqrt(dx * dx + dy * dy) / 17
 
 
@@ -624,7 +648,7 @@ def simulate():
             mode = 4
             chosen = 0
             reroute = 0
-    if elapsed > nextPort and ports < 8:
+    if elapsed > nextPort and ports < 16 and not (ports == 8 and week < 4):
         ports += 1
         opening = ports
         pulse = 0
@@ -632,11 +656,17 @@ def simulate():
             Badges[5] = 1
         chime()
         nextPort += 42
+        if ports > 7:
+            nextPort = elapsed + 68
         message = 5
         messageTime = 4
     spawn = spawn - dt
     if spawn < 0:
         spawn = 1.7 / (1 + (week - 1) * 0.16)
+        if ports > 8:
+            spawn = 1.5 - (ports - 9) * 0.04
+            if week > 10:
+                spawn = spawn / (1 + (week - 10) * 0.08)
         if spawn < 0.32:
             spawn = 0.32
         generated += ports
@@ -750,7 +780,7 @@ def draw():
     if mode == 8:
         logbook()
     if mode == 9:
-        wear("directory")
+        wear(join("directory", directoryPage))
         stamp()
         directory()
     if mode == 0:
@@ -776,9 +806,11 @@ def draw():
             wear(join("tip", message))
             stamp()
     if mode == 1:
-        wear(join("map", region))
-        stamp()
+        chart_land()
         airspace()
+        goto(0, 0)
+        wear("hud")
+        stamp()
         instruments()
     if mode == 2:
         terminal_panel()
@@ -844,21 +876,7 @@ def airspace():
                 Growth[r] = Growth[r] + realTime / 0.25
                 if Growth[r] > 1 or reduced == 1:
                     Growth[r] = 1
-            x1 = X[a]
-            y1 = Y[a]
-            x2 = x1 + (X[b] - x1) * (
-                1 - (1 - Growth[r]) * (1 - Growth[r]) * (1 - Growth[r])
-            )
-            y2 = y1 + (Y[b] - y1) * (
-                1 - (1 - Growth[r]) * (1 - Growth[r]) * (1 - Growth[r])
-            )
-            style = 0
-            if not Change[r] == 0:
-                style = 1
-            line()
-            goto((X[a] + X[b]) / 2, (Y[a] + Y[b]) / 2)
-            wear("flight")
-            stamp()
+            draw_route()
     if chosen > 0 and held == 1:
         x1 = X[chosen]
         y1 = Y[chosen]
@@ -872,57 +890,58 @@ def airspace():
         if From[r] > 0 and Progress[r] > 0:
             a = From[r]
             b = To[r]
-            fraction = Progress[r] / Duration[r]
-            dx = X[b] - X[a]
-            dy = Y[b] - Y[a]
-            angle = 90 - atan(dy / dx)
-            if dx < 0:
-                angle += 180
-            wear("plane")
-            turn(angle)
-            goto(X[a] + dx * fraction, Y[a] + dy * fraction)
-            stamp()
+            draw_flight()
     turn(90)
     i = 0
     for _ in range(ports):
         i += 1
-        goto(X[i], Y[i])
-        if i == opening and pulse < 1 and reduced == 0:
-            scale = 100 + 100 * pulse
-            alpha = 100 * pulse
-            wear("arrival")
-            stamp()
-            scale = 100
-            alpha = 0
-        if i == storm:
-            wear("storm")
-            stamp()
-        if i == chosen or (abs(mx - X[i]) < 20 and abs(my - Y[i]) < 20):
-            wear("pick")
-            stamp()
-        tint = 0
-        if Waiting[i] > Capacity[i] * 0.7 - 1:
-            tint = 1
-        if Alarm[i] > 0:
-            tint = 2
-        wear(join("port", tint))
+        if abs(X[i]) < 226 and abs(Y[i]) < 124:
+            draw_marker()
+        else:
+            edge()
+
+
+def draw_marker():
+    goto(X[i], Y[i])
+    if i == opening and pulse < 1 and reduced == 0:
+        scale = 100 + 100 * pulse
+        alpha = 100 * pulse
+        wear("arrival")
         stamp()
-        px = X[i]
-        py = Y[i]
-        value = Waiting[i]
-        if value > 9:
-            px += 4
-        if value > 99:
-            px += 4
-        number()
-        if labels == 1:
-            goto(X[i], Y[i] + 27)
-            wear(join("code", i))
-            stamp()
-        if i == curfew:
-            goto(X[i] + 18, Y[i] + 14)
-            wear("night")
-            stamp()
+        scale = 100
+        alpha = 0
+    if i == storm:
+        wear("storm")
+        stamp()
+    if i == chosen or (abs(mx - X[i]) < 20 and abs(my - Y[i]) < 20):
+        wear("pick")
+        stamp()
+    tint = 0
+    if Waiting[i] > Capacity[i] * 0.7 - 1:
+        tint = 1
+    if Alarm[i] > 0:
+        tint = 2
+    wear(join("port", tint))
+    stamp()
+    px = X[i]
+    py = Y[i]
+    value = Waiting[i]
+    if value > 9:
+        px += 4
+    if value > 99:
+        px += 4
+    number()
+    if labels == 1:
+        labelY = Y[i] + 26
+        if labelY > 130:
+            labelY = Y[i] - 26
+        goto(X[i], labelY)
+        wear(join("code", i))
+        stamp()
+    if i == curfew:
+        goto(X[i] + 18, Y[i] + 14)
+        wear("night")
+        stamp()
 
 
 def instruments():
@@ -945,19 +964,19 @@ def instruments():
         wear("fast")
         stamp()
     py = -159
-    px = -180
+    px = -195
     value = fleet
     number()
-    px = -100
+    px = -148
     value = links
     number()
-    px = -31
+    px = -100
     value = halls
     number()
-    px = 50
+    px = -52
     value = permits
     number()
-    px = 128
+    px = -5
     value = kits
     number()
     tip = -1
@@ -1030,7 +1049,7 @@ def terminal_panel():
     i = 0
     for _ in range(ports):
         i += 1
-        py = 15 - floor((i - 1) / 4) * 25
+        py = 22 - floor((i - 1) / 4) * 19
         px = -151 + (i - 1) % 4 * 88
         goto(px, py)
         wear(join("code", i))
@@ -1102,9 +1121,10 @@ def directory():
         i += 1
         if From[i] > 0 and (Partner[i] == 0 or Partner[i] > i):
             cx = index % 4 * 92 - 138
-            cy = 48 - floor(index / 4) * 28
+            cy = 48 - floor((index % 20) / 4) * 28
             if (
-                selecting == 1
+                floor(index / 20) == directoryPage
+                and selecting == 1
                 and mode == 9
                 and held == 0
                 and abs(mx - cx) < 44
@@ -1112,7 +1132,7 @@ def directory():
             ):
                 service = i
                 mode = 3
-            if mode == 9 and selecting == 0:
+            if mode == 9 and selecting == 0 and floor(index / 20) == directoryPage:
                 goto(cx, cy)
                 wear("chip0")
                 stamp()

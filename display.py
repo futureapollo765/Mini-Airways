@@ -17,10 +17,45 @@ def line():
         paint("#ffbe71")
     if style==2:
         paint("#ebf7ff")
-    native_goto(x1,y1)
-    lower()
-    native_goto(x2,y2)
-    lift()
+    # Clip each segment before Scratch fences the sprite to the stage.
+    visibleLine = 1
+    if x1>x2:
+        temp = x1
+        x1 = x2
+        x2 = temp
+        temp = y1
+        y1 = y2
+        y2 = temp
+    if x2 < -240 or x1>240:
+        visibleLine = 0
+    else:
+        if x1 < -240:
+            y1 += (y2-y1)*(-240-x1)/(x2-x1)
+            x1 = -240
+        if x2 > 240:
+            y2 = y1+(y2-y1)*(240-x1)/(x2-x1)
+            x2 = 240
+    if y1>y2:
+        temp = y1
+        y1 = y2
+        y2 = temp
+        temp = x1
+        x1 = x2
+        x2 = temp
+    if y2 < -140 or y1>140:
+        visibleLine = 0
+    else:
+        if y1 < -140:
+            x1 += (x2-x1)*(-140-y1)/(y2-y1)
+            y1 = -140
+        if y2 > 140:
+            x2 = x1+(x2-x1)*(140-y1)/(y2-y1)
+            y2 = 140
+    if visibleLine==1:
+        native_goto(x1,y1)
+        lower()
+        native_goto(x2,y2)
+        lift()
 """
 
 

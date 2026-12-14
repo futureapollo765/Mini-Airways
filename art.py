@@ -37,7 +37,9 @@ def ring(x, y, r, c, fill="none", w=1):
 
 
 def button(x, y, w, t, c=mint):
-    return rect(x, y, w, 31, c, 8) + txt(x, y, t, 12, ink)
+    if c == gold:
+        return rect(x, y, w, 31, "#2c455e", 10) + txt(x, y, t, 12, white)
+    return rect(x, y, w, 31, c, 10) + txt(x, y, t, 12, ink)
 
 
 def plane(x, y, s, angle, c=white):
@@ -53,10 +55,10 @@ def plane(x, y, s, angle, c=white):
     )
 
 
-def chart(seed, points):
+def chart(seed, points, transparent=False):
     rng = random.Random(seed)
-    out = rect(0, 0, 480, 360, ink)
-    for x in range(-220, 221, 40):
+    out = "" if transparent else rect(0, 0, 480, 360, ink)
+    for x in [] if transparent else range(-220, 221, 40):
         for y in range(-120, 121, 40):
             out += rect(x, y, 2, 2, "#254059")
     for x, y in points:
@@ -101,7 +103,7 @@ regions = [
     "Star Passage",
 ]
 thresholds = [0, 1200, 3000, 5000, 7500, 10500, 14000, 18000]
-codes = "BAY KAI SOL REE OAK FIN ARC LUZ".split()
+codes = "BAY KAI SOL REE OAK FIN ARC LUZ WYN ELM CAP ISL SKY PEB GEM RIO".split()
 points = [
     (-95, 26),
     (83, -27),
@@ -148,21 +150,6 @@ def layout(i):
 
 for i in range(len(regions)):
     land = chart(i + 1, layout(i))
-    hud = rect(0, 160, 480, 40, "#101f32") + rect(0, -159, 480, 42, "#101f32")
-    for x, t in [(-212, "WK"), (-154, "DAY"), (-47, "PAX")]:
-        hud += txt(x, 160, t, 10, dim)
-    for x, t in [(108, "II"), (155, "3x"), (204, "Menu")]:
-        hud += rect(x, 160, 41, 25, panel, 6) + txt(x, 160, t, 11)
-    for x, t in [
-        (-225, "Fleet"),
-        (-149, "Links"),
-        (-71, "Hall"),
-        (0, "Gates"),
-        (78, "Seats"),
-    ]:
-        hud += txt(x, -159, t, 10, dim, "start")
-    hud += txt(191, -159, "Guide", 11, mint)
-    save("map" + str(i + 1), 480, 360, land + hud)
     card = land + rect(0, 0, 398, 310, ink, 24)
     card += txt(0, 126, "I S L A N D    /    N E T W O R K", 10, mint)
     card += txt(0, 83, "Mini Airways", 40) + txt(
@@ -218,7 +205,7 @@ for n, t in enumerate(
         "Link already open  •  Tap its midpoint",
         "No aircraft or links in reserve",
         "Gate limit  •  Use a permit or close a link",
-        "New airport  •  Add it to your network",
+        "New airport  •  Tap Locate to center it",
         "Upgrade unavailable or at maximum",
         "Terminal full  •  Clear the queue within 20s",
         "Career passengers needed to unlock",
@@ -306,7 +293,11 @@ for n, title, sub in [
         "Flight manual",
         "Tap a terminal for demand. Tap the dot on a line for service.",
     ),
-    ("options", "Network paused", "Leave for the chart room to end this run."),
+    (
+        "options",
+        "Network paused",
+        "Save your network before returning to the main menu.",
+    ),
     ("lost", "Terminal overflow", "A full terminal went 20 seconds without relief."),
 ]:
     s = modal(title, sub)
@@ -318,7 +309,7 @@ for n, title, sub in [
                 "Mint turns amber at 70%. Red means the hall is full.",
                 "Spend weekly kits at terminals or on routes.",
                 "Space pauses. Use 3x to speed up. Plan while paused.",
-                "Daily runs share a date seed. Career lasts this session.",
+                "Drag water or use arrows to pan. Z / X zoom. F fits the map.",
             ]
         ):
             s += txt(0, 43 - i * 22, t, 11)
@@ -387,13 +378,17 @@ save(
 save(
     "extra", 100, 18, rect(0, 0, 100, 18, ink, 5) + txt(0, 0, "Two aircraft", 10, mint)
 )
-save(
-    "directory",
-    480,
-    360,
-    modal("Route index", "Choose a service to manage it, even at a crowded hub.")
-    + row(-104, ["Back"]),
-)
+for page in (0, 1):
+    save(
+        "directory" + str(page),
+        480,
+        360,
+        modal(
+            "Route index",
+            f"Page {page+1} of 2    /    Tap a service to manage its flights.",
+        )
+        + row(-104, ["‹ Page", "Back", "Page ›"]),
+    )
 for i in range(2):
     save(
         "chip" + str(i),
@@ -413,10 +408,6 @@ for i in range(2):
         rect(0, 0, 124, 23, ink, 7)
         + txt(0, 0, ["Motion  •  Full", "Motion  •  Reduced"][i], 10, mint),
     )
-for j, col in enumerate([mint, gold, white]):
-    for length in [64, 128, 256, 400]:
-        save(f"line{j}_{length}", length, 24, rect(0, 0, length, 2.3, col, 1))
-
 # Title plate and separate pressable costumes
 home = chart(19, [(-225, 92), (-187, 8), (201, -103), (230, 95), (-172, -167)])
 home += path("M-248 121 Q-167 160 -111 94 T19 -110 Q96 -246 250 -126", "#29435c", 1.2)
@@ -513,4 +504,33 @@ save(
     + txt(0, 5, "The code is incomplete or damaged.", 13, gold)
     + row(-104, ["Back"]),
 )
+# A chart with a stationary instrument strip over moving geography.
+save("sea", 480, 360, chart(1, []))
+for i in range(6):
+    save("isle" + str(i), 224, 186, chart(9 + i, [(0, 0)], True))
+for i, color in enumerate([mint, gold, red]):
+    save(
+        "edge" + str(i),
+        14,
+        14,
+        ring(0, 0, 5, color, ink, 1.2) + ring(0, 0, 1.5, color, color),
+    )
+hud = rect(0, 160, 480, 40, "#0f2033") + rect(0, -159, 480, 42, "#0f2033")
+for x, t in [(-212, "WK"), (-154, "DAY"), (-47, "PAX")]:
+    hud += txt(x, 160, t, 10, dim)
+for x, t, w in [(56, "Fit", 36), (108, "II", 41), (155, "3x", 41), (204, "Menu", 45)]:
+    hud += rect(x, 160, w, 26, panel, 9) + txt(x, 160, t, 11)
+for x, t in [(32, "−"), (70, "+"), (122, "Locate"), (191, "Guide")]:
+    hud += rect(x, -159, 32 if x < 100 else 60, 26, panel, 9) + txt(
+        x, -159, t, 16 if x < 100 else 11, mint
+    )
+for x, t in [
+    (-210, "Fleet"),
+    (-163, "Links"),
+    (-115, "Hall"),
+    (-67, "Gates"),
+    (-20, "Seats"),
+]:
+    hud += txt(x - 9, -159, t, 9, dim)
+save("hud", 480, 360, hud)
 save("hit", 50, 50, ring(0, 0, 24, ink, ink))

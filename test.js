@@ -447,6 +447,48 @@ async function run() {
   await load(token.toLowerCase());
   mode(1);
   reset();
+  click(108, 160);
+  const drag = (ax, ay, bx, by) => {
+    mouse(ax, ay, true);
+    mouse(bx, by, true);
+    mouse(bx, by, false);
+  };
+  drag(0, 55, -60, 25);
+  assert(v.camX > 59 && v.camY > 29);
+  click(56, 160);
+  eq(v.camX, 0);
+  eq(v.camY, 0);
+  link(1, 2);
+  let flightTime = v.Duration[0];
+  click(70, -159);
+  eq(v.magnify, 1.25);
+  click(32, -159);
+  eq(v.magnify, 1);
+  eq(v.Duration[0], flightTime);
+  v.ports = 16;
+  v.opening = 16;
+  v.fleet = 35;
+  v.total = 36;
+  v.links = 35;
+  click(122, -159);
+  eq(v.X[15], 0);
+  eq(v.Y[15], 0);
+  click(56, 160);
+  eq(v.magnify, 0.52);
+  for (let i = 1; i <= 16; i++) {
+    assert(Math.abs(v.X[i - 1]) < 210 && Math.abs(v.Y[i - 1]) < 118);
+    if (i > 2) link(i - 1, i);
+  }
+  eq(network(), 15);
+  click(108, 160);
+  tick();
+  eq(v.Next[15], 2);
+  eq(v.Next[240], 15);
+  console.log(
+    "OK map drag, zoom, locate, all 16 airports and path independence",
+  );
+  await snapshot();
+  reset();
   v.ports = 8;
   v.fleet = 40;
   v.links = 20;
