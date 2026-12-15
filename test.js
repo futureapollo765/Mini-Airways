@@ -12,6 +12,14 @@ async function run() {
   const dispatch = rt.targets.find((t) => t.getName() === "Dispatch");
   assert(dispatch);
   assert.equal(vm.editingTarget.getName(), "Airport input");
+  const checkPreview = (runtime) => {
+    const stage = runtime.getTargetForStage();
+    assert.equal(stage.sprite.costumes[stage.currentCostume].name, "Thumbnail");
+    assert(
+      runtime.targets.every((target) => target.isStage || !target.visible),
+    );
+  };
+  checkPreview(rt);
   const fields = { ...rt.getTargetForStage().variables, ...dispatch.variables };
   const v = new Proxy(
     {},
@@ -36,6 +44,27 @@ async function run() {
     },
     set(name) {
       if (!artNames.has(name)) throw new Error("Missing costume " + name);
+      // All drawn screens cover the thumbnail with an opaque, unscaled
+      // background, even while a menu or the camera is moving.
+      if (v.lastArt === "") {
+        assert(
+          name === "base" || name === "sea",
+          "missing first layer: " + name,
+        );
+        assert.deepEqual(
+          [
+            v.drawX,
+            v.drawY,
+            v.offsetX,
+            v.offsetY,
+            v.alpha,
+            v.zoom,
+            v.scale,
+            v.heading,
+          ].map(Number),
+          [0, 0, 0, 0, 0, 100, 100, 90],
+        );
+      }
       choices++;
       if (frameChoices) frameChoices.push([name, +v.drawX, +v.drawY]);
       artwork = name;
@@ -78,9 +107,24 @@ async function run() {
     mouse(x, y, true);
     mouse(u, w, false);
   }
+  // A stage tap in the editor before the flag cannot start a game or
+  // turn into a stale Start Game press when the flag is later clicked.
+  quickTap(0, 3);
+  assert.equal(choices, 0);
+  checkPreview(rt);
+  frameChoices = [];
   vm.greenFlag();
+  for (let warm = 0; warm < 10 && !frameChoices.length; warm++) tick();
+  assert.equal(frameChoices[0][0], "base");
+  for (const expected of ["home", "brand", "action0", "action1", "action2"])
+    assert(
+      frameChoices.some(([name]) => name === expected),
+      "first frame missing " + expected,
+    );
+  frameChoices = null;
   for (let warm = 0; warm < 10; warm++) tick();
   assert.equal(rt.targets.length, 19);
+  console.log("OK first-load thumbnail and direct green-flag entry");
   const eq = (a, b, label = "") =>
     assert.equal(+a, +b, label + " expected " + b + " got " + a);
   const mode = (b) => eq(v.mode, b, "screen");
@@ -1111,6 +1155,7 @@ async function run() {
     archive.arrayBuffer ? await archive.arrayBuffer() : archive,
   );
   assert.equal(restored.runtime.targets.length, 3);
+  checkPreview(restored.runtime);
   console.log("OK VM save and reload");
 }
 run()

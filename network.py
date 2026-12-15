@@ -847,6 +847,8 @@ def draw():
     lastHeading = -999
     lastAlpha = -999
     lastSize = -999
+    # The first full-size, opaque base or sea stamp hides the Stage thumbnail.
+    # Each screen redraws in one frame, including the first green-flag frame.
     erase()
     show()
     zoom = 100

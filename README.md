@@ -4,7 +4,11 @@ Build a small island airline in Scratch 3. Draw your first route, keep the queue
 
 **[Download Mini Airways.sb3](Mini%20Airways.sb3)** and open it with **File → Load from your computer** in the [Scratch editor](https://scratch.mit.edu/projects/editor/), or open the file in TurboWarp Desktop. Click the green flag, then **Start Game → New Game → Start network**. The game uses standard Scratch blocks and Pen. No build step is needed to play.
 
-![Home screen with Start Game, Settings and About](docs/home.png)
+| Before the green flag | Home |
+| --- | --- |
+| ![Mini Airways project thumbnail with a jet over the islands](docs/thumbnail.png) | ![Home screen with Start Game, Settings and About](docs/home.png) |
+
+The [thumbnail](docs/thumbnail.png) appears once per fresh project load. The green flag goes straight to the home menu. Stopping the game leaves the last frame visible. Restarting, returning home and loading a save all skip the cover.
 
 ## Your first week
 
@@ -57,6 +61,7 @@ npm test
 ```
 
 - `network.py` contains the simulation, menus, motion and route controls. `terrain.py` prepares one set of contour paths and heights. `camera.py` projects the islands, airports and flight arcs together. `movement.py` handles the springs and interactive controls.
+- `thumbnail.py` draws the Stage backdrop. The build exports the identical PNG to `docs/thumbnail.png`. Every Pen frame starts with a full-stage background, so the cover stays hidden until a fresh load.
 - `art.py` draws the original artwork. `display.py` translates drawing operations to Pen lines and costume stamps. Sixteen transparent input targets remember quick airport presses. The separate clone renderer has been retired.
 - `codec.py` generates the MA1 encoder and decoder. `build.py` compiles a limited Python syntax into editable Scratch blocks, generates the chime and packages the assets.
 - `audit.py` checks the archive, asset hashes and sizes, block references, starting state and common privacy risks. `test.js` runs the packaged game in Scratch VM, including transfers, overload, replay, timing, navigation, the camera transition, terrain alignment, disabled upgrades, save integrity and a 40-route stress case.

@@ -561,15 +561,7 @@ logo += txt(0, -46, "Mini Airways", 41, white)
 save("brand", 336, 104, f'<g transform="translate(0 -28)">{logo}</g>')
 save("home", 480, 360, home)
 save("airliner", 30, 30, plane(0, 0, 0.84, 0, "#91d7d0"))
-cover = home + f'<g transform="translate(0 -118)">{logo}</g>'
-for sign, t in [(1, 0.44), (-1, 0.33)]:
-    x, y = -253 + 130 * t + 90 * t * t, 59 + 160 * t - 26 * t * t
-    angle = -math.degrees(math.atan((160 - 52 * t) / (130 + 180 * t)))
-    cover += plane(
-        sign * x, sign * y, 0.84, angle + (180 if sign < 0 else 0), "#91d7d0"
-    )
 for j, t in enumerate(["Start Game", "Settings", "About"]):
-    y = 3 - j * 47
     col = ink if j == 0 else white
     face = rect(0, 0, 212, 38, mint if j == 0 else "#1c354c", 12) + txt(
         0, 0, t, 14, col
@@ -586,8 +578,6 @@ for j, t in enumerate(["Start Game", "Settings", "About"]):
         face += ring(-84, 0, 7, mint) + txt(-84, 0, "i", 11, mint)
     face += path("M83 -4L87 0 83 4", col if j == 0 else dim, 1.6)
     save("action" + str(j), 220, 44, face)
-    cover += f'<g transform="translate(0 {-y})">{face}</g>'
-save("cover", 480, 360, cover)
 save("backHome", 64, 22, rect(0, 0, 64, 22, panel, 7) + txt(0, 0, "‹  Home", 11, mint))
 s = modal("Settings", "Set your map, sound and motion preferences.")
 for j, t in enumerate(["Airport labels", "Sound effects", "Reduce motion"]):

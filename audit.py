@@ -4,6 +4,7 @@ import hashlib
 from terrain import terrain_lists
 import json
 import re
+import struct
 import zipfile
 from pathlib import Path
 
@@ -53,8 +54,20 @@ def audit(label):
             "Airport input",
             "Dispatch",
         ]
+        stage, sensor, dispatch = p["targets"]
+        assert not sensor["visible"] and not dispatch["visible"]
+        cover = stage["costumes"][stage["currentCostume"]]
+        assert cover["name"] == "Thumbnail"
+        assert (
+            cover["bitmapResolution"],
+            cover["rotationCenterX"],
+            cover["rotationCenterY"],
+        ) == (2, 480, 360)
+        preview = z.read(cover["md5ext"])
+        assert preview == Path("docs/thumbnail.png").read_bytes()
+        assert struct.unpack(">II", preview[16:24]) == (960, 720)
         for key, values in geometry.items():
-            assert p["targets"][2]["lists"][key][1] == values, key
+            assert dispatch["lists"][key][1] == values, key
         expected = {"project.json"}
         ids = set()
         largest = 0

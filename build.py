@@ -1,7 +1,8 @@
 """Compile a small Python subset to editable Scratch 3 stacks."""
 
 import ast as a, base64, hashlib, io, json, math, os, struct, subprocess, wave, zipfile
-from art import images
+from art import images, save
+from thumbnail import thumbnail
 from pathlib import Path
 import display, codec
 
@@ -114,6 +115,8 @@ def fonts():
     )
 
 
+# Pen strokes live only in a running session. A fresh load shows this backdrop.
+save("Thumbnail", 480, 360, thumbnail())
 family, files = fonts()
 renderer = """
 const {Resvg} = require('@resvg/resvg-js');
@@ -145,7 +148,11 @@ for name, line in zip(images, data.splitlines(), strict=True):
     key = hashlib.md5(raw).hexdigest()
     assets[key + ".png"] = raw
     w, h = [int.from_bytes(raw[i : i + 4], "big") for i in [16, 20]]
-    (stage if name == "cover" else sprite)["costumes"].append(
+    if name == "Thumbnail":
+        # Export the exact backdrop for previewing the project outside Scratch.
+        Path("docs").mkdir(exist_ok=True)
+        Path("docs/thumbnail.png").write_bytes(raw)
+    (stage if name == "Thumbnail" else sprite)["costumes"].append(
         dict(
             name=name,
             assetId=key,
