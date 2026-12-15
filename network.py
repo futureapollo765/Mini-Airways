@@ -294,7 +294,9 @@ def release():
             chime()
         if abs(my + 53) < 18:
             reduced = 1 - reduced
-    if (screen == 11 or screen == 12) and abs(mx) < 57 and abs(my + 104) < 17:
+    if screen == 11 and abs(mx) < 57 and abs(my + 104) < 17:
+        mode = 10
+    if screen == 12 and abs(mx) < 57 and abs(my + 52) < 17:
         mode = 10
     if screen == 0 and abs(mx + 151) < 33 and abs(my - 125) < 12:
         mode = 10

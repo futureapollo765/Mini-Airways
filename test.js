@@ -183,7 +183,9 @@ async function run() {
   mode(10);
   quickTap(0, -91);
   mode(12);
-  quickTap(0, -104);
+  quickTap(0, -104); // The previous Back position is now outside About.
+  mode(12);
+  quickTap(0, -52);
   mode(10);
   click(0, -44);
   mode(11);

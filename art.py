@@ -279,13 +279,14 @@ for n, t in enumerate(
     )
 
 
-def modal(t, sub):
+def modal(t, sub, w=394, h=274):
+    top = h // 2
     return (
         wash("sheet", "#1b344d", "#13263b")
-        + rect(0, 0, 394, 274, "#2c455b", 21)
-        + rect(0, 0, 392, 272, "url(#sheet)", 20)
-        + txt(0, 102, t, 23)
-        + txt(0, 73, sub, 12, dim, weight=400)
+        + rect(0, 0, w, h, "#2c455b", 21)
+        + rect(0, 0, w - 2, h - 2, "url(#sheet)", 20)
+        + txt(0, top - 35, t, 23)
+        + txt(0, top - 64, sub, 12, dim, weight=400)
     )
 
 
@@ -598,19 +599,15 @@ save(
     20,
     ring(0, -0.8, 8.7, "none", "#08162638") + ring(0, 0, 8.4, "none", white),
 )
-s = modal("About", "Mini Airways    /    Unofficial Scratch edition")
-for j, t in enumerate(
-    [
-        "Build an island airline, one connection at a time.",
-        "Drag between airports to launch your first flight.",
-        "Week by week, improve terminals and grow your fleet.",
-        "Inspired by the browser game at miniairways.co.",
-        "Original charts, artwork, sounds and Scratch scripts.",
-        "Use Menu / Save Game to keep a network.",
-    ]
-):
-    s += txt(0, 43 - j * 21, t, 12, white if j < 3 else dim, weight=400)
-save("about", 480, 360, s + row(-104, ["Back"]))
+about_w, about_h = 256, 170
+save(
+    "about",
+    about_w,
+    about_h,
+    modal("About", "FutureApollo Studio Presents", about_w, about_h)
+    + txt(0, -9, "Inspired by Mini Airways", 16)
+    + row(-52, ["Back"]),
+)
 save(
     "choose",
     480,
