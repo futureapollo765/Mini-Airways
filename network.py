@@ -28,6 +28,8 @@ def start():
     replay = 0
     messageTime = 0
     reset_badges()
+    reset_motion()
+    toolDown = 0
     region = 1
     mode = 10
     held = 0
@@ -89,7 +91,7 @@ def frame():
             aimed = chosen
             dragMap = 0
             moving = 0
-        if captured > 0 and mode == 1:
+        if captured > 0 and mode == 1 and toolDown == 0:
             if (held == 0 and chosen == 0) or (held == 1 and aimed == 0):
                 chosen = captured
             held = 1
@@ -102,6 +104,7 @@ def frame():
                 release()
             moving = 0
             dragMap = 0
+            toolDown = 0
     tap = 0
     if mode == 1 and paused == 0 and reroute == 0:
         advance_time()
@@ -230,16 +233,19 @@ def begin():
 
 
 def hit_test():
+    find_tool()
     hit = 0
     near = 26 * 26
     if compact == 1:
         near = 18 * 18
+    if toolHit > 0:
+        near = 0
     h = 0
     for _ in range(ports):
         h += 1
         dx = mx - X[h]
         dy = my - Y[h]
-        if abs(X[h]) < 226 and abs(Y[h]) < 124 and dx * dx + dy * dy < near:
+        if OnMap[h] == 1 and dx * dx + dy * dy < near:
             hit = h
             near = dx * dx + dy * dy
 
@@ -332,28 +338,21 @@ def release():
     if screen == 1:
         chart_input()
     if screen == 2:
+        terminal_actions()
         if abs(my + 104) < 17 and abs(mx) < 57:
             mode = 1
         if abs(my + 62) < 17:
             if abs(mx + 120) < 57:
                 chosen = terminal
                 mode = 1
-            if abs(mx) < 57:
-                message = 6
-                if halls > 0 and Capacity[terminal] < 150:
-                    halls += -1
-                    Capacity[terminal] = Capacity[terminal] + 30
-                    message = 11
-                mode = 1
-                messageTime = 3
-            if abs(mx - 120) < 57:
-                message = 6
-                if permits > 0 and Limit[terminal] < 5:
-                    permits += -1
-                    Limit[terminal] = Limit[terminal] + 1
-                    message = 11
-                mode = 1
-                messageTime = 3
+            if abs(mx) < 57 and hallState == 1:
+                halls += -1
+                Capacity[terminal] = Capacity[terminal] + 30
+                upgraded()
+            if abs(mx - 120) < 57 and gateState == 1:
+                permits += -1
+                Limit[terminal] = Limit[terminal] + 1
+                upgraded()
     if screen == 6 and abs(my - 4) < 12 and abs(mx - 103) < 64:
         reduced = 1 - reduced
     if screen == 6 and abs(my + 39) < 17:
@@ -365,40 +364,33 @@ def release():
             directoryPage = 0
             mode = 9
     if screen == 3:
+        service_actions()
         if abs(my + 104) < 17 and abs(mx + 120) < 57:
             if Partner[service] > 0:
                 service = Partner[service]
             else:
-                add_plane()
+                if planeState == 1:
+                    add_plane()
         if abs(my + 104) < 17 and abs(mx - 120) < 57:
             if Partner[service] > 0:
-                message = 20
-                if Change[service] == 0 and Change[Partner[service]] == 0:
+                if recallState == 1:
                     Change[Partner[service]] = -2
                     message = 19
-                messageTime = 3
-                mode = 1
+                    messageTime = 3
+                    mode = 1
             else:
                 directoryPage = 0
                 mode = 9
         if abs(my + 104) < 17 and abs(mx) < 57:
             mode = 1
         if abs(my + 62) < 17:
-            if abs(mx + 120) < 57:
-                message = 6
-                if kits > 0 and Seats[service] < 48:
-                    Seats[service] = Seats[service] + 12
-                    kits += -1
-                    message = 11
-                messageTime = 3
-                mode = 1
-            if abs(mx) < 57:
-                if Partner[service] == 0 and Change[service] == 0:
-                    chosen = To[service]
-                    reroute = service
-                else:
-                    message = 14
-                    messageTime = 3
+            if abs(mx + 120) < 57 and seatState == 1:
+                Seats[service] = Seats[service] + 12
+                kits += -1
+                upgraded()
+            if abs(mx) < 57 and redirectState == 1:
+                chosen = To[service]
+                reroute = service
                 mode = 1
             if abs(mx - 120) < 57:
                 if Partner[service] > 0:
@@ -443,6 +435,22 @@ def release():
 
 def chart_input():
     hit_test()
+    # Claim tool presses and releases before map or airport hit testing.
+    if toolHit > 0 or toolDown > 0:
+        if toolHit > 0 and (toolDown == toolHit or toolDown == 0 and chosen == 0):
+            if toolHit == 1:
+                panMode = 0
+            if toolHit == 2:
+                panMode = 1
+            if toolHit == 3:
+                fit()
+        if aimed == 0:
+            chosen = 0
+    else:
+        chart_commands()
+
+
+def chart_commands():
     if my > 140:
         chosen = 0
         reroute = 0
@@ -458,17 +466,12 @@ def chart_input():
             mode = 6
     else:
         if my < -138:
-            if view == 1:
-                if abs(mx + 183) < 41:
-                    panMode = 0
-                if abs(mx + 100) < 41:
-                    panMode = 1
-                if abs(mx + 34) < 21:
-                    fit()
             if abs(mx - 32) < 18:
-                magnify = magnify / 1.25
+                factor = 1 / 1.25
+                change_zoom()
             if abs(mx - 70) < 18:
-                magnify = magnify * 1.25
+                factor = 1.25
+                change_zoom()
             if abs(mx - 122) < 27:
                 focus_alert()
             if abs(mx - 191) < 35:
@@ -867,15 +870,7 @@ def draw():
     if mode == 11:
         wear("settings")
         stamp()
-        goto(117, 31)
-        wear(join("switch", labels))
-        stamp()
-        goto(117, -11)
-        wear(join("switch", sound))
-        stamp()
-        goto(117, -53)
-        wear(join("switch", reduced))
-        stamp()
+        settings_switches()
     if mode == 13:
         wear("choose")
         stamp()
@@ -930,24 +925,16 @@ def draw():
             wear(join("tip", message))
             stamp()
     if mode == 1:
-        if view == 1:
-            relief()
-        else:
-            chart_land()
+        relief()
         airspace()
         # The toolbar masks the lower edge of an arriving or departing tip.
         advisories()
         goto(0, 0)
         wear("hud")
         stamp()
-        if view == 1:
-            goto(-91, 160)
-            wear("ortho")
-            stamp()
-            goto(-116, -159)
-            wear(join("navigation", panMode))
-            stamp()
         instruments()
+        if tilt > 0:
+            map_tools()
     if mode == 2:
         terminal_panel()
     if mode == 3:
@@ -987,19 +974,11 @@ def draw():
             number()
         else:
             goto(103, 4)
-            wear(join("motion", reduced))
-            stamp()
+            option_lights()
             px = 0
             py = 4
             value = score
             centered_number()
-            wear("off")
-            if labels == 0:
-                goto(-162, -39)
-                stamp()
-            if sound == 0:
-                goto(-42, -39)
-                stamp()
     hide()
 
 
@@ -1059,7 +1038,7 @@ def airspace():
     i = 0
     for _ in range(ports):
         i += 1
-        if abs(X[i]) < 226 and abs(Y[i]) < 124:
+        if OnMap[i] == 1:
             draw_marker()
         else:
             edge()
@@ -1077,45 +1056,67 @@ def draw_marker():
     if i == storm:
         wear("storm")
         stamp()
-    if i == chosen or (abs(mx - X[i]) < 20 and abs(my - Y[i]) < 20):
+    channel = 25 + i
+    springGoal = 0
+    if i == chosen or (
+        toolHit == 0 and moving == 0 and abs(mx - X[i]) < 20 and abs(my - Y[i]) < 20
+    ):
+        springGoal = 1
+    animate()
+    if springPos > 0:
+        alpha = 100 * (1 - springPos)
+        scale = 80 + 20 * springPos
         wear("pick")
         stamp()
-    tint = 0
-    if Waiting[i] > Capacity[i] * 0.7 - 1:
-        tint = 1
-    if Alarm[i] > 0:
-        tint = 2
-    px = X[i]
-    py = Y[i]
-    value = Waiting[i]
-    if compact == 1 and labels == 1:
-        wear(join("compact", tint))
-        stamp()
-        goto(X[i], Y[i] + 6)
-        wear(join("tag", i))
-        stamp()
-        py += -5.5
-        centered_number()
-    else:
+        alpha = 0
+        scale = 100
+    # Share the number and move the same label into the smaller marker.
+    # Compact near the top bar as well, so a label never flips underneath.
+    blend = Motion[13]
+    if Y[i] > 98 and (Y[i] - 98) * Motion[1] / 14 > blend:
+        blend = (Y[i] - 98) * Motion[1] / 14
+        if blend > 1:
+            blend = 1
+    if blend < 1:
         fillLevel = floor(10 * Waiting[i] / Capacity[i])
         if Waiting[i] > 0 and fillLevel < 1:
             fillLevel = 1
         if fillLevel > 10:
             fillLevel = 10
+        alpha = 100 * blend * blend
         wear(join("gauge", fillLevel))
         stamp()
-        centered_number()
-        if labels == 1:
-            labelY = Y[i] + 26
-            if labelY > 130:
-                labelY = Y[i] - 26
-            goto(X[i], labelY)
+    if blend > 0:
+        tint = 0
+        if Waiting[i] > Capacity[i] * 0.7 - 1:
+            tint = 1
+        if Alarm[i] > 0:
+            tint = 2
+        alpha = 100 * (1 - blend)
+        wear(join("compact", tint))
+        stamp()
+    if Motion[1] > 0:
+        goto(X[i], Y[i] + 26 - 20 * blend)
+        if blend < 1:
+            alpha = 100 - 100 * Motion[1] * (1 - blend)
+            scale = 100 - 17 * blend
             wear(join("code", i))
             stamp()
+        if blend > 0:
+            alpha = 100 - 100 * Motion[1] * blend
+            scale = 120 - 20 * blend
+            wear(join("tag", i))
+            stamp()
+    alpha = 0
+    scale = 100
+    value = Waiting[i]
+    px = X[i]
+    py = Y[i] - 5.5 * blend
+    centered_number()
     if i == curfew or i == storm:
         # Place the event badge above the opaque gauge and inside the map.
         badgeX = X[i] + 20
-        if badgeX > 231:
+        if badgeX > 231 or (tilt > 0 and badgeX > 193 and Y[i] > 0):
             badgeX = X[i] - 20
         goto(badgeX, Y[i] + 9)
         wear("night")
@@ -1135,31 +1136,23 @@ def instruments():
     px = 13
     value = score
     number()
-    if paused == 1:
-        goto(108, 160)
-        wear("paused")
-        stamp()
-    if speed == 3:
-        goto(155, 160)
-        wear("fast")
-        stamp()
+    hud_controls()
     py = -166
-    if view == 0:
-        px = -210
-        value = fleet
-        centered_number()
-        px = -163
-        value = links
-        centered_number()
-        px = -115
-        value = halls
-        centered_number()
-        px = -67
-        value = permits
-        centered_number()
-        px = -20
-        value = kits
-        centered_number()
+    px = -210
+    value = fleet
+    centered_number()
+    px = -163
+    value = links
+    centered_number()
+    px = -115
+    value = halls
+    centered_number()
+    px = -67
+    value = permits
+    centered_number()
+    px = -20
+    value = kits
+    centered_number()
 
 
 def advisories():
@@ -1211,9 +1204,63 @@ def advisories():
         alpha = 0
 
 
+# Each action uses the same state for drawing and for activation.
+# 0 lacks a resource or prerequisite, 1 ready, 2 at limit, 3 scheduled.
+def terminal_actions():
+    hallState = 0
+    if halls > 0:
+        hallState = 1
+    if not Capacity[terminal] < 150:
+        hallState = 2
+    gateState = 0
+    if permits > 0:
+        gateState = 1
+    if not Limit[terminal] < 5:
+        gateState = 2
+
+
+def service_actions():
+    mate = Partner[service]
+    seatState = 0
+    if kits > 0:
+        seatState = 1
+    if not Seats[service] < 48:
+        seatState = 2
+    if Change[service] < 0:
+        seatState = 3
+    planeState = 0
+    if fleet > 0:
+        planeState = 1
+    redirectState = 1
+    if mate > 0:
+        redirectState = 0
+    recallState = 1
+    if not Change[service] == 0 or (mate > 0 and not Change[mate] == 0):
+        planeState = 3
+        redirectState = 3
+        recallState = 3
+
+
+def upgraded():
+    mode = 1
+    message = 11
+    messageTime = 3
+
+
 def terminal_panel():
+    terminal_actions()
     wear("terminal")
     stamp()
+    goto(0, -62)
+    wear(join("hall", hallState))
+    enabled = hallState
+    channel = 23
+    action_button()
+    goto(120, -62)
+    wear(join("gate", gateState))
+    enabled = gateState
+    channel = 24
+    action_button()
     goto(-99, 102)
     wear(join("code", terminal))
     stamp()
@@ -1244,12 +1291,32 @@ def terminal_panel():
 
 
 def service_panel():
+    service_actions()
     wear("route")
-    mate = Partner[service]
     if mate > 0:
         wear("paired")
     stamp()
-    if not Change[service] == 0 or (mate > 0 and not Change[mate] == 0):
+    goto(-120, -62)
+    wear(join("seat", seatState))
+    enabled = seatState
+    channel = 23
+    action_button()
+    goto(0, -62)
+    wear(join("redirect", redirectState))
+    enabled = redirectState
+    channel = 24
+    action_button()
+    if mate > 0:
+        goto(120, -104)
+        wear(join("recall", recallState))
+        enabled = recallState
+    else:
+        goto(-120, -104)
+        wear(join("extraPlane", planeState))
+        enabled = planeState
+    channel = 25
+    action_button()
+    if recallState == 3:
         goto(0, 73)
         wear("queued")
         stamp()
@@ -1278,29 +1345,25 @@ def service_panel():
 
 
 def add_plane():
-    mode = 1
-    messageTime = 3
-    message = 6
-    if fleet > 0 and Partner[service] == 0 and Change[service] == 0:
-        slot = 0
-        i = 0
-        for _ in range(active):
-            i += 1
-            if From[i] == 0:
-                slot = i
-        if slot == 0:
-            active += 1
-            slot = active
-        fleet += -1
-        Partner[service] = slot
-        Partner[slot] = service
-        To[slot] = From[service]
-        From[slot] = To[service]
-        Duration[slot] = Duration[service]
-        Progress[slot] = -1
-        Change[slot] = 0
-        message = 11
-        chime()
+    slot = 0
+    i = 0
+    for _ in range(active):
+        i += 1
+        if From[i] == 0:
+            slot = i
+    if slot == 0:
+        active += 1
+        slot = active
+    fleet += -1
+    Partner[service] = slot
+    Partner[slot] = service
+    To[slot] = From[service]
+    From[slot] = To[service]
+    Duration[slot] = Duration[service]
+    Progress[slot] = -1
+    Change[slot] = 0
+    upgraded()
+    chime()
 
 
 def directory():
@@ -1380,6 +1443,10 @@ def chime():
 
 
 def motion():
+    ui_rate()
+    if mode == 1:
+        instrument_motion()
+    preferences()
     # Persistent velocity is relative to the layout, never the drawn position.
     if not previous == mode or not previousRegion == region:
         spring = 1

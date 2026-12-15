@@ -12,13 +12,15 @@ Build a small island airline in Scratch 3. Draw your first route, keep the queue
 2. When another airport opens, connect it to the network. Passengers transfer automatically along the fastest available path. Only arrivals at their final destination count toward PAX.
 3. Tap an airport to inspect demand by destination. Amber starts at 70% capacity. A terminal that stays full for 20 simulation seconds ends the run.
 4. Tap a line or its midpoint to manage a flight. **Menu → Routes** works even when lines overlap. Add a second plane or apply a seat kit. On a paired route, **Other plane** switches the selected aircraft and **Recall other** brings the other aircraft back after landing. Recall the extra before rerouting.
-5. Each week supplies more aircraft and links. Choose a bonus aircraft, gate permit, terminal expansion or seat kit. Spend permits and expansions at an airport and kits on a plane.
+5. Each week supplies more aircraft and links. Choose a bonus aircraft, gate permit, terminal expansion or seat kit. Spend permits and expansions at an airport and kits on a plane. A gray lock explains why an upgrade is unavailable. Tapping it leaves the panel open and uses no supplies.
 
 | Route map | 3D view |
 | --- | --- |
-| ![Eight active airports and a charter request](docs/chart.png) | ![The week-eight network with all 16 airports](docs/terrain.png) |
+| ![The week-eight network in 2D](docs/chart.png) | ![The week-eight network with all 16 airports](docs/terrain.png) |
 
-*These previews replay the game's Pen commands at twice the stage resolution.*
+*Both previews replay Pen commands from the same paused week-eight save at twice the stage resolution.*
+
+**2D and 3D share a single map.** Press **V** or tap the view button to tilt the chart. You can reverse the tilt at any time. The camera keeps its center and zoom, and the route distances stay fixed. In 3D the three round controls on the right select **Orbit**, **Pan** or **Reset** from top to bottom. Mint marks the active drag mode. Hover over a control to see its name. The bottom bar always shows Fleet, Links, Hall, Permits and Kits.
 
 ## Map and time controls
 
@@ -29,7 +31,7 @@ Build a small island airline in Scratch 3. Draw your first route, keep the queue
 | Find an airport | Tap an edge dot to center that airport. **Locate** goes to the most urgent full terminal or the newest airport. |
 | Show the network | **Fit** or **F** restores the overview. **Reset** also resets the 3D camera. |
 | Inspect terrain | Choose **3D** or press **V**. Drag water in **Orbit** mode, or use **A / D** to rotate and **W / S** to tilt. |
-| Change preferences | Open **Settings** for labels, sound and reduced motion. **Guide → Events** explains disruptions and rewards. |
+| Change preferences | Open **Settings** for labels, sound and **Reduce motion**. Turn it on to switch views and move to camera destinations instantly. **Guide → Events** explains disruptions and rewards. |
 
 Eight regions unlock with career deliveries. Each can expand to 16 airports. A lightning badge means flights slow down. A crescent pauses departures. Fly a passenger directly from the pickup to the destination before a charter expires to earn a seat kit. **Daily run** uses the local date. **Same seed** restarts the previous run. The logbook tracks local records and six milestones.
 
@@ -52,9 +54,9 @@ npm run build
 npm test
 ```
 
-- `network.py` contains the simulation, menus, motion and route controls. `camera.py` projects world coordinates, flight arcs and elevation layers.
+- `network.py` contains the simulation, menus, motion and route controls. `terrain.py` prepares one set of contour paths and heights. `camera.py` projects the islands, airports and flight arcs together. `movement.py` handles the springs and interactive controls.
 - `art.py` draws the original artwork. `display.py` translates drawing operations to Pen lines and costume stamps. Sixteen transparent input targets remember quick airport presses. The separate clone renderer has been retired.
 - `codec.py` generates the MA1 encoder and decoder. `build.py` compiles a limited Python syntax into editable Scratch blocks, generates the chime and packages the assets.
-- `audit.py` checks the archive, asset hashes and sizes, block references, starting state and common privacy risks. `test.js` runs the packaged game in Scratch VM, including transfers, overload, replay, timing, navigation, save integrity and a 40-route stress case.
+- `audit.py` checks the archive, asset hashes and sizes, block references, starting state and common privacy risks. `test.js` runs the packaged game in Scratch VM, including transfers, overload, replay, timing, navigation, the camera transition, terrain alignment, disabled upgrades, save integrity and a 40-route stress case.
 
 To run the same checks against a local TurboWarp VM checkout, set `TURBOWARP_VM` to its module path. Set `TW_COMPILE=0` to also test the interpreter. No TurboWarp-only extension, cloud variable, online account or leaderboard is used. For publication, distribute the clean build produced by the generator so no play session or pasted code is included.

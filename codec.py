@@ -60,6 +60,15 @@ def source():
                 f"    append(Packed,round(({k}+{bias.get(k,0)})*{scale.get(k,1)}))"
             )
         read.append(f"    {k} = Packed[{i}]/{scale.get(k,1)}-{bias.get(k,0)}")
+    read.extend(
+        [
+            "    tilt = view",
+            "    tiltVelocity = 0",
+            "    project()",
+            "    reset_motion()",
+            "    Motion[13] = compact*labels",
+        ]
+    )
     read.append(f"    cursor = {len(header)}")
     for n, keys in groups:
         for lines in (write, read):

@@ -22,6 +22,7 @@ async function run() {
   );
   // The TurboWarp compiler can inline Pen blocks. Observe costume choices
   // on the Dispatch sprite in both runtimes, before stamping.
+  let frameChoices = null;
   let choices = 0,
     glyphs = "",
     artwork = v.artwork;
@@ -31,6 +32,7 @@ async function run() {
     },
     set(name) {
       choices++;
+      if (frameChoices) frameChoices.push([name, +v.drawX, +v.drawY]);
       artwork = name;
       if (typeof name === "string" && name.startsWith("glyph"))
         glyphs += name.slice(5);
@@ -128,6 +130,7 @@ async function run() {
     for (let i = 0; i < n && !f(); i++) tick(0.145);
     assert(f(), "timeout at " + v.elapsed + " screen " + v.mode);
   };
+  const settle = () => until(() => +v.travel === 0 && +v.tilt === +v.view, 32);
   mode(10);
   quickTap(0, -91);
   mode(12);
@@ -250,6 +253,259 @@ async function run() {
   until(() => v.fleet == 4);
   eq(network(), 0);
   console.log("OK controls, links, recall, reroute, close");
+  // Observe real Dispatch stamps, including the five resource values.
+  const frameArt = () => {
+    frameChoices = [];
+    v.still = 0;
+    tick(0);
+    const seen = frameChoices;
+    frameChoices = null;
+    return seen;
+  };
+  const hasArt = (...names) => {
+    const drawn = frameArt().map(([name]) => name);
+    for (const name of names)
+      assert(drawn.includes(name), "Missing artwork " + name);
+  };
+  const resourceBar = () => {
+    const row = frameArt().filter(
+      ([name, , y]) => /^d\d$/.test(name) && y === -166,
+    );
+    const resources = [v.fleet, v.links, v.halls, v.permits, v.kits];
+    [-210, -163, -115, -67, -20].forEach((x, i) => {
+      const digits = row
+        .filter(([, px]) => Math.abs(px - x) < 22)
+        .sort((a, b) => a[1] - b[1])
+        .map(([name]) => name.slice(1))
+        .join("");
+      assert.equal(digits, String(resources[i]), "Missing resource at x=" + x);
+    });
+  };
+  const closeTo = (actual, expected, label = "", eps = 0.0001) =>
+    assert(
+      Math.abs(+actual - expected) < eps,
+      label + " " + actual + " vs " + expected,
+    );
+  const keyState = (key, isDown) => vm.postIOData("keyboard", { key, isDown });
+  reset();
+  click(108, 160);
+  click(...pos(1));
+  mode(2);
+  hasArt("hall0", "gate0");
+  click(0, -62);
+  click(120, -62);
+  mode(2);
+  eq(v.Capacity[0], 60);
+  eq(v.Limit[0], 3);
+  v.halls = v.permits = 1;
+  hasArt("hall1", "gate1");
+  v.Capacity[0] = 150;
+  v.Limit[0] = 5;
+  hasArt("hall2", "gate2");
+  click(0, -62);
+  click(120, -62);
+  mode(2);
+  eq(v.halls, 1);
+  eq(v.permits, 1);
+  eq(v.Capacity[0], 150);
+  eq(v.Limit[0], 5);
+  click(0, -104);
+  link(1, 2);
+  route(1, 2);
+  mode(3);
+  v.fleet = 0;
+  hasArt("seat0", "extraPlane0", "redirect1");
+  click(-120, -62);
+  click(-120, -104);
+  mode(3);
+  eq(v.Seats[0], 24);
+  eq(network(), 1);
+  v.fleet = 3;
+  v.kits = 3;
+  v.Seats[0] = 48;
+  hasArt("seat2", "extraPlane1");
+  click(-120, -62);
+  mode(3);
+  eq(v.kits, 3);
+  eq(v.Seats[0], 48);
+  click(-120, -104);
+  route(1, 2);
+  hasArt("seat2", "redirect0", "recall1");
+  click(0, -62);
+  mode(3);
+  click(-120, -104);
+  hasArt("seat1");
+  click(-120, -62);
+  eq(v.kits, 2);
+  eq(v.Seats[1], 36);
+  route(1, 2);
+  click(120, -104);
+  route(1, 2);
+  hasArt("recall3", "redirect3");
+  click(-120, -104);
+  hasArt("seat3");
+  click(-120, -62);
+  click(120, -104);
+  mode(3);
+  eq(v.kits, 2);
+  eq(v.Seats[1], 36);
+  eq(v.Change[1], -2);
+  console.log(
+    "OK disabled artwork, resource limits, per-plane actions and no accidental spending",
+  );
+  reset();
+  click(108, 160);
+  link(1, 2);
+  step(10);
+  v.halls = 2;
+  v.permits = 3;
+  v.kits = 4;
+  const fixedX = v.WorldX.slice(),
+    fixedY = v.WorldY.slice();
+  const contours = JSON.stringify([
+    v.LandX,
+    v.LandY,
+    v.LandZ,
+    v.Runs,
+    v.IslandStart,
+  ]);
+  const sameMap = () => {
+    assert.equal(v.MapDX.length, v.LandX.length);
+    assert.equal(v.MapDY.length, v.LandY.length);
+    const yaw = (+v.yaw * Math.PI) / 180,
+      tilt = (+v.elevation * Math.PI) / 180;
+    const c = Math.cos(yaw),
+      s = Math.sin(yaw),
+      f = Math.sin(tilt),
+      h = Math.cos(tilt);
+    for (let i = 0; i < 16; i++) {
+      const x = fixedX[i] - v.camX,
+        y = fixedY[i] - v.camY;
+      closeTo(v.X[i], (x * c - y * s) * v.magnify, "airport X");
+      closeTo(v.Y[i], (x * s + y * c) * v.magnify * f, "airport Y");
+    }
+    // Check every coastline and height layer in the actual projection cache.
+    v.LandX.forEach((x, p) => {
+      const y = +v.LandY[p],
+        z = +v.LandZ[p];
+      closeTo(v.MapDX[p], (x * c - y * s) * v.magnify, "land X");
+      closeTo(v.MapDY[p], ((x * s + y * c) * f + z * h) * v.magnify, "land Y");
+    });
+    assert.equal(
+      JSON.stringify([v.LandX, v.LandY, v.LandZ, v.Runs, v.IslandStart]),
+      contours,
+    );
+    assert.deepEqual(v.WorldX, fixedX);
+    assert.deepEqual(v.WorldY, fixedY);
+  };
+  const flat = JSON.stringify([v.X, v.Y, v.MapDX, v.MapDY]);
+  const routeTime = v.Duration[0];
+  sameMap();
+  resourceBar();
+  keyState("v", true);
+  tick(1 / 30);
+  assert(v.tilt > 0 && v.tilt < 0.3);
+  for (let n = 0; n < 4; n++) {
+    const prev = +v.tilt;
+    tick(1 / 30);
+    eq(v.view, 1);
+    assert(v.tilt > prev && v.tilt < 1);
+    sameMap();
+  }
+  resourceBar();
+  keyState("v", false);
+  tick(1 / 30);
+  const forward = +v.tilt;
+  keyState("v", true);
+  tick(1 / 30);
+  eq(v.view, 0);
+  assert(v.tilt > 0 && v.tilt < 1 && Math.abs(v.tilt - forward) < 0.1);
+  sameMap();
+  keyState("v", false);
+  settle();
+  eq(v.rise, 0);
+  assert.equal(JSON.stringify([v.X, v.Y, v.MapDX, v.MapDY]), flat);
+  click(-91, 160);
+  tick(0.145);
+  assert(v.tilt > 0 && v.tilt < 1);
+  settle();
+  resourceBar();
+  sameMap();
+  hasArt("active1", "tool2", "tool3");
+  click(-100, -159);
+  eq(v.panMode, 0);
+  quickTap(218, 78);
+  eq(v.panMode, 1);
+  assert(v.Motion[9] > 0 && v.Motion[9] < 1);
+  step(6);
+  hasArt("active2", "hint2");
+  step(12);
+  eq(v.Motion[7], 0);
+  click(218, 116);
+  step(7);
+  eq(v.panMode, 0);
+  hasArt("active1");
+  v.orbit = 355;
+  v.pitch = 28;
+  tick();
+  sameMap();
+  click(218, 40);
+  assert(v.orbit > 355 && v.orbit < 360 && v.pitch > 28 && v.pitch < 45);
+  sameMap();
+  settle();
+  eq(v.orbit, 0);
+  eq(v.pitch, 45);
+  click(70, -159);
+  assert(v.magnify > 1 && v.magnify < 1.25);
+  click(70, -159);
+  settle();
+  eq(v.magnify, 1.5625);
+  click(122, -159);
+  assert(v.camX > 0 && v.camX < v.WorldX[1]);
+  settle();
+  eq(v.X[1], 0);
+  eq(v.Y[1], 0);
+  click(56, 160);
+  assert(+v.travel === 1 && +v.camX > 0);
+  settle();
+  sameMap();
+  eq(v.Duration[0], routeTime);
+  // Move BAY right under Pan, then use the tool and its nearby edge dot.
+  v.camX = v.WorldX[0] - 218;
+  v.camY = v.WorldY[0] - 78 / Math.sin(Math.PI / 4);
+  tick();
+  eq(v.OnMap[0], 0);
+  click(218, 78);
+  mode(1);
+  eq(v.panMode, 1);
+  eq(v.chosen, 0);
+  eq(v.dragMap, 0);
+  click(193, 81);
+  settle();
+  eq(v.X[0], 0);
+  eq(v.Y[0], 0);
+  click(56, 160);
+  settle();
+  click(204, 160);
+  click(103, 4);
+  eq(v.reduced, 1);
+  click(-60, -90);
+  click(-91, 160);
+  eq(v.tilt, 0);
+  eq(v.tiltVelocity, 0);
+  assert.equal(JSON.stringify([v.X, v.Y, v.MapDX, v.MapDY]), flat);
+  click(70, -159);
+  eq(v.magnify, 1.25);
+  eq(v.travel, 0);
+  click(56, 160);
+  eq(v.magnify, 1);
+  click(-91, 160);
+  eq(v.tilt, 1);
+  resourceBar();
+  console.log(
+    "OK shared terrain, reversible camera springs, map tools, resource bar and reduced motion",
+  );
+
   reset();
   v.ports = 3;
   v.spawn = 999;
@@ -576,13 +832,16 @@ async function run() {
   drag(0, 55, -60, 25);
   assert(v.camX > 59 && v.camY > 29);
   click(56, 160);
+  settle();
   eq(v.camX, 0);
   eq(v.camY, 0);
   link(1, 2);
   let flightTime = v.Duration[0];
   click(70, -159);
+  settle();
   eq(v.magnify, 1.25);
   click(32, -159);
+  settle();
   eq(v.magnify, 1);
   eq(v.Duration[0], flightTime);
   click(-91, 160);
@@ -613,19 +872,24 @@ async function run() {
   click(0, -104);
   drag(-10, -65, 57, -84);
   assert(v.orbit > 1 && v.pitch > 45);
-  click(-100, -159);
+  click(218, 78);
   eq(v.panMode, 1);
   drag(-30, -80, 5, -68);
   assert(Math.abs(v.camX) > 1);
   click(70, -159);
+  settle();
   eq(v.Duration[0], flightTime);
   await snapshot();
   assert(v.orbit > 1 && v.pitch > 45);
-  click(-34, -159);
+  click(218, 40);
+  settle();
   eq(v.pitch, 45);
   eq(v.orbit, 0);
   click(-91, 160);
   eq(v.view, 0);
+  assert(v.tilt > 0 && v.tilt < 1);
+  step(15);
+  eq(v.tilt, 0);
   eq(v.X[0], v.WorldX[0]);
   eq(v.Y[1], v.WorldY[1]);
   console.log("OK 3D orbit, elevation, arcs, pan, camera save and reset");
@@ -636,14 +900,18 @@ async function run() {
   v.links = 35;
   // All the way out at RIO, the edge indicator lies at the upper left.
   quickTap(-223, 126);
+  settle();
   eq(v.X[15], 0);
   eq(v.Y[15], 0);
   mode(1);
   click(56, 160);
+  settle();
   click(122, -159);
+  settle();
   eq(v.X[15], 0);
   eq(v.Y[15], 0);
   click(56, 160);
+  settle();
   eq(v.magnify, 0.52);
   for (let i = 1; i <= 16; i++) {
     // Compact markers extend 16 units above and below their center.
@@ -670,6 +938,7 @@ async function run() {
   v.fleet = 80;
   v.Limit.fill(5);
   click(56, 160);
+  settle();
   for (let a = 1; a <= 16; a++) {
     for (const gap of a <= 8 ? [1, 2, 8] : [1, 2]) {
       const b = ((a - 1 + gap) % 16) + 1;
@@ -744,6 +1013,7 @@ async function run() {
       opened = +v.ports;
       click(108, 160);
       click(56, 160);
+      settle();
       link(hubs[opened], opened);
       if (opened === 8) link(3, 7);
       eq(v.Gates[opened - 1], 1, "connected airport " + opened);

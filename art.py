@@ -62,36 +62,38 @@ def wash(name, upper, lower):
     return f'<defs><linearGradient id="{name}" x1="0" y1="0" x2=".45" y2="1"><stop offset="0" stop-color="{upper}"/><stop offset="1" stop-color="{lower}"/></linearGradient></defs>'
 
 
-def chart(seed, points, transparent=False):
+def outline(rng, seed, x, y):
+    """One coastline generator, in SVG coordinates, for maps and menus."""
+    rx = rng.randint(45, 76)
+    ry = rng.randint(37, 57)
+    bearing = rng.uniform(-1.3, 1.3)
+    u, v = math.cos(bearing), math.sin(bearing)
+    phase = rng.uniform(0, 2 * math.pi)
+    p = []
+    for i in range(96):
+        a = math.pi * i / 48
+        r = (
+            0.84
+            + 0.14 * math.sin(3 * a + phase)
+            + 0.09 * math.cos(5 * a + x)
+            + 0.05 * math.cos(8 * a + phase)
+            + 0.025 * math.sin(13 * a + seed)
+            + 0.016 * math.sin(19 * a + y)
+        )
+        dx, dy = rx * r * math.cos(a), ry * r * math.sin(a)
+        p.append((dx * u - dy * v, dx * v + dy * u))
+    return p
+
+
+def chart(seed, points):
     rng = random.Random(seed)
-    out = (
-        ""
-        if transparent
-        else wash("sea", "#112b41", "#081626") + rect(0, 0, 480, 360, "url(#sea)")
-    )
+    out = wash("sea", "#112b41", "#081626") + rect(0, 0, 480, 360, "url(#sea)")
     out += wash("land", "#24465c", "#172e44")
-    for x in [] if transparent else range(-220, 221, 40):
+    for x in range(-220, 221, 40):
         for y in range(-120, 121, 40):
             out += ring(x, y, 0.85, "none", "#2a455b")
     for x, y in points:
-        rx = rng.randint(45, 76)
-        ry = rng.randint(37, 57)
-        bearing = rng.uniform(-1.3, 1.3)
-        u, v = math.cos(bearing), math.sin(bearing)
-        phase = rng.uniform(0, 2 * math.pi)
-        p = []
-        for i in range(96):
-            a = math.pi * i / 48
-            r = (
-                0.84
-                + 0.14 * math.sin(3 * a + phase)
-                + 0.09 * math.cos(5 * a + x)
-                + 0.05 * math.cos(8 * a + phase)
-                + 0.025 * math.sin(13 * a + seed)
-                + 0.016 * math.sin(19 * a + y)
-            )
-            dx, dy = rx * r * math.cos(a), ry * r * math.sin(a)
-            p.append((dx * u - dy * v, dx * v + dy * u))
+        p = outline(rng, seed, x, y)
         for scale, col, fill in [
             (1.18, "#1a364b", "none"),
             (1.085, "#244358", "none"),
@@ -263,7 +265,7 @@ for n, t in enumerate(
         "Charter complete  •  One seat kit earned",
         "Charter expired",
         "Network restored   •   Press Play to continue",
-        "Drag water to orbit   •   Choose Pan to move",
+        "Drag to orbit   •   Tap the four arrows to pan",
         "The other plane will return after landing",
         "A change is already scheduled on this link",
     ]
@@ -275,8 +277,6 @@ for n, t in enumerate(
         rect(0, 0, 310, 26, panel, 10)
         + txt(0, 0, t, 11, gold if n in [2, 3, 4, 6, 7, 8, 12] else mint),
     )
-save("paused", 42, 26, rect(0, 0, 42, 26, mint, 6) + txt(0, 0, "Play", 11, ink))
-save("fast", 42, 26, rect(0, 0, 42, 26, gold, 6) + txt(0, 0, "3x", 11, ink))
 
 
 def modal(t, sub):
@@ -328,7 +328,7 @@ s = (
 )
 s += (
     txt(0, 43, "PASSENGERS BY DESTINATION", 10, mint)
-    + row(-62, ["Connect", "Hall +30", "Gate +1"], primary=0)
+    + button(-120, -62, 111, "Connect")
     + row(-104, ["Back"])
 )
 save("terminal", 480, 360, s)
@@ -346,17 +346,40 @@ for paired in (0, 1):
         + txt(-83, -6, "On board", 11, dim)
         + txt(4, -6, "Seats", 11, dim)
         + txt(91, -6, "Seconds", 11, dim)
-        + row(-62, ["Seats +12", "Reroute", "Close link"], destructive=2)
-        + row(
-            -104,
-            (
-                ["Other plane", "Back", "Recall other"]
-                if paired
-                else ["Add plane", "Back", "Routes"]
-            ),
+        + button(120, -62, 111, "Close link", red)
+        + row(-104, ["Back"])
+        + (
+            button(-120, -104, 111, "Other plane", gold)
+            if paired
+            else button(120, -104, 111, "Routes", gold)
         )
     )
     save("paired" if paired else "route", 480, 360, s)
+
+# A disabled action explains why it is unavailable even on a touch screen.
+# These state numbers are shared by the panel stamps and their input guards.
+for key, title, reasons in [
+    ("hall", "Hall +30", {0: "No halls", 2: "At limit"}),
+    ("gate", "Gate +1", {0: "No permits", 2: "At limit"}),
+    ("seat", "Seats +12", {0: "No kits", 2: "At limit", 3: "Returning"}),
+    ("extraPlane", "Add plane", {0: "No aircraft", 3: "Change pending"}),
+    ("redirect", "Reroute", {0: "Recall one plane", 3: "Change pending"}),
+    ("recall", "Recall other", {3: "Change pending"}),
+]:
+    save(key + "1", 114, 34, button(0, 0, 111, title, gold))
+    for state, reason in reasons.items():
+        tone = "#93a4b5"
+        save(
+            key + str(state),
+            114,
+            34,
+            rect(0, 0, 111, 31, "#354657", 10)
+            + rect(0, 0, 109, 29, "#1a2b3b", 9)
+            + path("M-45 -1 V-3 A3 3 0 0 1 -39 -3 V-1", "#73889b", 1.4)
+            + rect(-42, -2, 9, 7, "#73889b", 1.8)
+            + txt(4, 5.4, title, 11, tone)
+            + txt(4, -6.2, reason, 9.3, "#91a2b3", weight=400),
+        )
 
 for n, title, sub in [
     (
@@ -378,9 +401,9 @@ for n, title, sub in [
                 "Drag between ports or tap one, Connect, then another.",
                 "Planes shuttle automatically. Transfers use the fastest path.",
                 "Mint turns amber at 70%. Red means the hall is full.",
-                "3D view   /   Drag to orbit. A and D rotate. W and S tilt.",
+                "3D   /   Drag to orbit. Tap the four arrows to pan.",
                 "Space pauses. Use 3x to speed up. Plan while paused.",
-                "Arrow keys pan. Z and X zoom. Fit shows all airports.",
+                "Arrows pan. Z/X zoom. A/D turn. W/S tilt. F fits the map.",
             ]
         ):
             s += txt(0, 43 - i * 22, t, 11)
@@ -577,9 +600,14 @@ for j in range(2):
         54,
         24,
         rect(0, 0, 52, 22, [panel, mint][j], 11)
-        + ring(j * 28 - 14, 0, 8, white, white)
         + txt(11 - j * 22, 0, ["Off", "On"][j], 10, [dim, ink][j]),
     )
+save(
+    "knob",
+    20,
+    20,
+    ring(0, -0.8, 8.7, "none", "#08162638") + ring(0, 0, 8.4, "none", white),
+)
 s = modal("About", "Mini Airways    /    Unofficial Scratch edition")
 for j, t in enumerate(
     [
@@ -641,8 +669,6 @@ save(
 )
 # A chart with a stationary instrument strip over moving geography.
 save("sea", 480, 360, chart(1, []))
-for i in range(6):
-    save("isle" + str(i), 224, 186, chart(9 + i, [(0, 0)], True))
 for i, color in enumerate([mint, gold, red]):
     save(
         "edge" + str(i),
@@ -653,17 +679,6 @@ for i, color in enumerate([mint, gold, red]):
 hud = rect(0, 160, 480, 40, "#0f2033") + rect(0, -159, 480, 42, "#0f2033")
 for x, t in [(-212, "WK"), (-154, "DAY"), (-47, "PAX")]:
     hud += txt(x, 160, t, 10, dim)
-for x, t, w in [(56, "Fit", 36), (108, "II", 41), (155, "3x", 41), (204, "Menu", 45)]:
-    hud += rect(x, 160, w, 26, panel, 9) + (
-        rect(x - 2.3, 160, 2.4, 10, white, 0.6)
-        + rect(x + 2.3, 160, 2.4, 10, white, 0.6)
-        if t == "II"
-        else txt(x, 160, t, 11)
-    )
-for x, t in [(32, "−"), (70, "+"), (122, "Locate"), (191, "Guide")]:
-    hud += rect(x, -159, 32 if x < 100 else 60, 26, panel, 9) + txt(
-        x, -159, t, 16 if x < 100 else 11, mint
-    )
 for x, t in [
     (-210, "Fleet"),
     (-163, "Links"),
@@ -674,89 +689,59 @@ for x, t in [
     hud += txt(x, -151, t, 10, dim)
     if x < -20:
         hud += rect(x + 23.5, -159, 0.6, 21, "#284057")
-hud += rect(-91, 160, 36, 26, panel, 9) + txt(-91, 160, "3D", 11, mint)
 save("hud", 480, 360, hud)
-save("ortho", 38, 28, rect(0, 0, 36, 26, mint, 9) + txt(0, 0, "2D", 11, ink))
-for j in range(2):
-    nav = rect(0, 0, 228, 38, "#0f2033")
-    for b, (x, label) in enumerate([(-67, "Orbit"), (16, "Pan")]):
-        nav += rect(x, 0, 77, 26, mint if b == j else panel, 9) + txt(
-            x, 0, label, 11, ink if b == j else white
-        )
-    nav += rect(82, 0, 42, 26, panel, 9) + txt(82, 0, "Reset", 10, white)
-    save("navigation" + str(j), 228, 38, nav)
-water = (
-    """<defs><linearGradient id="water" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#203f5a"/><stop offset=".65" stop-color="#0c2035"/><stop offset="1" stop-color="#08192b"/></linearGradient></defs>"""
-    + rect(0, 0, 480, 360, "url(#water)")
-)
-for rowIndex in range(14):
-    for colIndex in range(18):
-        water += rect(
-            -235 + colIndex * 28 + 14 * (rowIndex % 2),
-            135 - rowIndex * 20,
-            2,
-            1,
-            "#2b4a60",
-        )
-save("deep", 480, 360, water)
-for band in range(10):
-    squash = math.sin(math.radians(22 + band * 6))
-    for layer, col in enumerate(
-        [
-            "#183b54",
-            "#28556d",
-            "#3e7781",
-            "#376967",
-            "#377365",
-            "#498574",
-            "#62a189",
-            "#9bc6ac",
-        ]
-    ):
-        edge = [
-            "#245069",
-            "#34647a",
-            "#63a8ad",
-            "#53938a",
-            "#4a8676",
-            "#68a390",
-            "#8cb9a3",
-            "#bdd6c4",
-        ][layer]
-        # Cross-sections of round terrain features project as ellipses.
-        palette = [
-            "#152e49",
-            "#24516a",
-            "#467b87",
-            "#2d5a63",
-            "#346e70",
-            "#478f86",
-            "#76af9d",
-            "#b0d9c4",
-        ]
-        shadow = [
-            "#10253c",
-            "#1a394f",
-            "#2a5369",
-            "#204153",
-            "#224b58",
-            "#2d6467",
-            "#3d827a",
-            "#639585",
-        ]
-        y = 48 * squash
-        profile = f'<defs><linearGradient id="lit" x1="0" x2="0.75" y1="0" y2="1"><stop offset="0" stop-color="{palette[layer]}"/><stop offset="1" stop-color="{shadow[layer]}"/></linearGradient></defs>'
-        profile += f'<ellipse cy="3" rx="48" ry="{y}" fill="{shadow[layer]}"/><ellipse rx="48" ry="{y}" fill="url(#lit)"/>'
-        if layer > 3:
-            profile += path(f"M-36 {-0.56*y} Q-15 {-1.12*y} 9 {-0.93*y}", edge, 1.8)
-        save(f"stratum{band}_{layer}", 100, 100, profile)
-    shoreline = ""
-    for n in range(4):
-        rx = 48 - 5 * n
-        ry = rx * squash
-        depth = (9 - 3 * n) * math.cos(math.radians(22 + band * 6))
-        name = "coast" + str(n)
-        shoreline += wash(name, palette[n], shadow[n])
-        shoreline += f'<ellipse cy="{depth}" rx="{rx}" ry="{ry}" fill="url(#{name})"/>'
-    save(f"shore{band}", 100, 100, shoreline)
+for name, title, w in [
+    ("hud1", "3D", 36),
+    ("hud2", "Fit", 36),
+    ("hud3", "II", 42),
+    ("hud4", "3x", 42),
+    ("hud5", "Menu", 45),
+    ("hud6", "−", 32),
+    ("hud7", "+", 32),
+    ("hud8", "Locate", 60),
+    ("hud9", "Guide", 60),
+    ("ortho", "2D", 36),
+    ("paused", "Play", 42),
+    ("fast", "3x", 42),
+]:
+    fill = panel
+    tone = mint if name in ("hud1", "hud6", "hud7", "hud8", "hud9") else white
+    if name in ("ortho", "paused", "fast"):
+        fill = gold if name == "fast" else mint
+        tone = ink
+    face = rect(0, 0, w, 26, fill, 8)
+    if title == "II":
+        face += rect(-2.3, 0, 2.4, 10, white, 0.6) + rect(2.3, 0, 2.4, 10, white, 0.6)
+    else:
+        face += txt(0, 0, title, 16 if title in ("−", "+") else 11, tone)
+    save(name, w + 2, 28, face)
+
+# Camera actions live on the map. Each has a distinct silhouette, with
+# a text hint on hover and a filled state for the chosen drag behavior.
+for tool, name in enumerate(("Orbit", "Pan", "Reset"), 1):
+    save("hint" + str(tool), 54, 24, rect(0, 0, 52, 22, ink, 8) + txt(0, 0, name, 11))
+    for active in range(2 if tool < 3 else 1):
+        c = ink if active else "#dceff6"
+        bg = mint if active else "#19364d"
+        rim = "#9cf6de" if active else "#496a81"
+        face = ring(0, -1.5, 16, "none", "#07152588") + ring(0, 0, 15, rim, bg, 1)
+        if tool == 1:
+            face += ring(0, 0, 2.5, c, c, 0) + path(
+                "M6.7 -5.8 C4 -7.1 -1 -5.1 -4.9 -2.0 C-12.4 4.1 -7.6 8.2 0.1 4.5 C4.1 2.7 8.6 -1.3 8.4 -4.1",
+                c,
+                1.65,
+            )
+            face += path("M3.6 -7.7 L7.7 -6 5 -2.9", c, 1.6)
+        elif tool == 2:
+            face += path(
+                "M-8 0H8 M0 -8V8 M-2.7 -5.4 L0 -8.2 2.7 -5.4 M-2.7 5.4 L0 8.2 2.7 5.4 M-5.4 -2.7 L-8.2 0 -5.4 2.7 M5.4 -2.7 L8.2 0 5.4 2.7",
+                c,
+                1.55,
+            )
+        else:
+            face += path(
+                "M-6.6 -2.7 A7 7 0 1 1 -6.3 3.4 M-7 -7 L-7 -2.1 -2.2 -2.1", c, 1.7
+            ) + ring(0, 0, 1.6, c, c, 0)
+        save(("active" if active else "tool") + str(tool), 38, 38, face)
+
 save("hit", 50, 50, ring(0, 0, 24, ink, ink))

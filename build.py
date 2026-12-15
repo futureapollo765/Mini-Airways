@@ -7,7 +7,11 @@ import display, codec
 
 code = display.lower(
     a.parse(
-        Path("network.py").read_text() + Path("camera.py").read_text() + codec.source()
+        "\n".join(
+            Path(module).read_text()
+            for module in ("network.py", "camera.py", "movement.py")
+        )
+        + codec.source()
     )
 )
 assets = {}
@@ -282,7 +286,9 @@ def expr(e, p):
             )
         if n == "round":
             return make("operator_round", p, [("NUM", e.args[0])])
-        assert n in ("abs", "sqrt", "atan", "floor", "sin", "cos", "ceiling")
+        if n == "exp":
+            n = "e ^"
+        assert n in ("abs", "sqrt", "atan", "floor", "sin", "cos", "ceiling", "e ^")
         return make("operator_mathop", p, [("NUM", e.args[0])], {"OPERATOR": [n, None]})
     if isinstance(e, a.BoolOp):
         l = e.values[0]
@@ -495,6 +501,11 @@ for axis, key in enumerate(["ChartX", "ChartY"]):
     sprite["lists"]["L" + key][1] = [
         round(pt[axis]) for i in range(len(thresholds)) for pt in layout(i)
     ]
+from terrain import terrain_lists
+
+for name, data in terrain_lists().items():
+    sprite["lists"]["L" + name][1] = data
+
 targets = [stage, sprite]
 sensor = target("Airport input")
 sensor["layerOrder"] = len(targets)
@@ -505,7 +516,7 @@ sprite = sensor
 B = sensor["blocks"]
 compile_stacks(a.parse(display.sensors))
 for section, keys in [
-    ("lists", ["LX", "LY"]),
+    ("lists", ["LX", "LY", "LOnMap"]),
     ("variables", ["Vmode", "Vports", "Vcaptured", "Vcompact"]),
 ]:
     for key in keys:

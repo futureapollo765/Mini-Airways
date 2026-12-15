@@ -1,6 +1,7 @@
 """Check the offline Pen project, its asset references and publication metadata."""
 
 import hashlib
+from terrain import terrain_lists
 import json
 import re
 import zipfile
@@ -38,6 +39,7 @@ for path in Path("docs").rglob("*"):
 
 
 def audit(label):
+    geometry = {"L" + k: v for k, v in terrain_lists().items()}
     with zipfile.ZipFile(label) as z:
         assert z.testzip() is None
         raw = z.read("project.json")
@@ -52,7 +54,9 @@ def audit(label):
         for target in p["targets"]:
             assert all(len(v) == 2 and v[1] == 0 for v in target["variables"].values())
             assert all(
-                not v[1] or k in ("LChartX", "LChartY", "LUnlock", "LAlphabet")
+                not v[1]
+                or k in ("LChartX", "LChartY", "LUnlock", "LAlphabet")
+                or geometry.get(k) == v[1]
                 for k, v in target["lists"].items()
             )
             for art in target["costumes"] + target["sounds"]:

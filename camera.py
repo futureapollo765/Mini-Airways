@@ -14,11 +14,23 @@ def reset_camera():
     panMode = 0
     orbitKey = 0
     sortedAt = -1
+    cachedYaw = -1
+    cachedPitch = -1
+    cachedZoom = -1
+    tilt = 0
+    tiltVelocity = 0
+    turnArc = 0
+    travel = 0
+    toolDown = 0
+    toolHit = 0
+    reset_motion()
     clear(Depth)
     clear(Order)
+    clear(OnMap)
     for _ in range(16):
         append(Depth, 0)
         append(Order, 0)
+        append(OnMap, 0)
     clear(WorldX)
     clear(WorldY)
     i = 0
@@ -34,7 +46,8 @@ def start_drag():
     dragMap = 0
     driftX = 0
     driftY = 0
-    if abs(my) < 137 and hit == 0:
+    toolDown = toolHit
+    if abs(my) < 137 and hit == 0 and toolDown == 0:
         dragMap = 1
         anchorX = mx
         anchorY = my
@@ -47,6 +60,7 @@ def drag_camera():
         if abs(anchorX - mx) + abs(anchorY - my) > 7:
             moving = 1
         if moving == 1:
+            travel = 0
             sx = oldX - mx
             sy = oldY - my
             driftX = driftX * 0.48 + sx * 0.52
@@ -71,7 +85,8 @@ def move_view():
 
 def flip_view():
     view = 1 - view
-    panMode = 0
+    if tilt == 0:
+        panMode = 0
     if view == 1:
         message = 18
         messageTime = 5
@@ -79,7 +94,114 @@ def flip_view():
     driftY = 0
     chosen = 0
     reroute = 0
-    project()
+    if view == 0 and message == 18:
+        messageTime = 0
+    still = 0
+
+
+def tilt_camera():
+    # View is the destination. Projection always uses the same moving camera.
+    if not tilt == view or not tiltVelocity == 0:
+        still = 0
+        rate = 14
+        tolerance = 0.0005
+        spring_rate()
+        springPos = tilt
+        springGoal = view
+        springSpeed = tiltVelocity
+        spring_step()
+        tilt = springPos
+        tiltVelocity = springSpeed
+
+
+def prepare_move():
+    # Button taps may arrive during an existing animation. Accumulate new
+    # destinations from the last request while keeping velocity continuous.
+    if travel == 0:
+        goalX = camX
+        goalY = camY
+        goalZoom = magnify
+        goalOrbit = orbit
+        goalPitch = pitch
+        speedX = 0
+        speedY = 0
+        speedZoom = 0
+        speedOrbit = 0
+        speedPitch = 0
+    driftX = 0
+    driftY = 0
+    travel = 1
+
+
+def camera_move():
+    if travel == 1:
+        still = 0
+        rate = 17
+        tolerance = 0.02
+        spring_rate()
+        springPos = camX
+        springGoal = goalX
+        springSpeed = speedX
+        spring_step()
+        camX = springPos
+        speedX = springSpeed
+        springPos = camY
+        springGoal = goalY
+        springSpeed = speedY
+        spring_step()
+        camY = springPos
+        speedY = springSpeed
+        springPos = pitch
+        springGoal = goalPitch
+        springSpeed = speedPitch
+        spring_step()
+        pitch = springPos
+        speedPitch = springSpeed
+        # Wrap the displacement, never the animated path. A 355 degree
+        # heading returns to north in five degrees.
+        springGoal = goalOrbit
+        springPos = goalOrbit + ((orbit - goalOrbit + 180) % 360 - 180)
+        springSpeed = speedOrbit
+        spring_step()
+        orbit = springPos % 360
+        speedOrbit = springSpeed
+        tolerance = 0.0002
+        springPos = magnify
+        springGoal = goalZoom
+        springSpeed = speedZoom
+        spring_step()
+        magnify = springPos
+        speedZoom = springSpeed
+        if (
+            camX == goalX
+            and camY == goalY
+            and magnify == goalZoom
+            and pitch == goalPitch
+            and orbit == goalOrbit
+        ):
+            travel = 0
+
+
+def change_zoom():
+    prepare_move()
+    goalZoom = goalZoom * factor
+    if goalZoom < 0.52:
+        goalZoom = 0.52
+    if goalZoom > 1.8:
+        goalZoom = 1.8
+
+
+def fit():
+    prepare_move()
+    goalOrbit = 0
+    goalPitch = 45
+    goalX = 0
+    goalY = 0
+    goalZoom = 1
+    if ports > 8:
+        # Leave the alert row below the southernmost compact marker.
+        goalZoom = 0.52
+        goalY = -27
 
 
 def camera():
@@ -98,17 +220,17 @@ def camera():
         orbitKey = 0
     if view == 1:
         if key("a"):
+            travel = 0
             orbit = (orbit - realTime * 85) % 360
         if key("d"):
+            travel = 0
             orbit = (orbit + realTime * 85) % 360
         if key("w"):
+            travel = 0
             pitch += realTime * 42
         if key("s"):
+            travel = 0
             pitch = pitch - realTime * 42
-    if pitch < 22:
-        pitch = 22
-    if pitch > 76:
-        pitch = 76
     sx = 0
     sy = 0
     if key("left arrow"):
@@ -120,54 +242,68 @@ def camera():
     if key("down arrow"):
         sy = -realTime * 160
     if key("z"):
+        travel = 0
         magnify = magnify - realTime
     if key("x"):
+        travel = 0
         magnify += realTime
+    if abs(sx) + abs(sy) > 0:
+        travel = 0
+        pan()
     if key("f"):
         fit()
+    camera_move()
+    if pitch < 22:
+        pitch = 22
+    if pitch > 76:
+        pitch = 76
     if magnify < 0.52:
         magnify = 0.52
     if magnify > 1.8:
         magnify = 1.8
-    pan()
     if abs(camX) > 370:
         camX = 370 * camX / abs(camX)
         driftX = 0
     if abs(camY) > 222:
         camY = 222 * camY / abs(camY)
         driftY = 0
+    tilt_camera()
     project()
 
 
-def fit():
-    orbit = 0
-    pitch = 45
-    camX = 0
-    camY = 0
-    magnify = 1
-    if ports > 8:
-        # Leave the alert row below the southernmost compact marker.
-        magnify = 0.52
-        camY = -27
-    driftX = 0
-    driftY = 0
+def find_tool():
+    # Match the projected button centers, including during the transition.
+    toolHit = 0
+    toolX = 218 + 12 * (1 - tilt)
+    if view == 1 and tilt > 0 and abs(mx - toolX) < 18:
+        tool = 0
+        for _ in range(3):
+            toolY = 116 - tool * 38
+            tool += 1
+            if (mx - toolX) * (mx - toolX) + (my - toolY) * (my - toolY) < 18 * 18:
+                toolHit = tool
 
 
 def project():
     # Rotate about the vertical world axis, then pitch the camera around
     # its horizontal axis. Orthographic scale keeps labels a constant size.
+    # Keep one continuous angular branch through north and across 180°.
+    # At rest either endpoint can pick the shortest turn for the next trip.
+    if tilt == 0 or tilt == 1:
+        turnArc = (orbit + 180) % 360 - 180
+    else:
+        turnArc += (orbit - turnArc + 180) % 360 - 180
+    yaw = (turnArc * tilt) % 360
+    elevation = 90 - (90 - pitch) * tilt
     compact = 0
-    if magnify < 0.77 or (view == 1 and pitch < 38):
+    if magnify < 0.77 or elevation < 38:
         compact = 1
-    east = 1
-    north = 0
-    foreshorten = 1
-    rise = 0
-    if view == 1:
-        east = cos(orbit)
-        north = sin(orbit)
-        foreshorten = sin(pitch)
-        rise = cos(pitch)
+    east = cos(yaw)
+    north = sin(yaw)
+    foreshorten = sin(elevation)
+    rise = cos(elevation)
+    if tilt == 0:
+        rise = 0
     i = 0
     for _ in range(16):
         i += 1
@@ -176,21 +312,12 @@ def project():
         Depth[i] = ux * north + uy * east
         X[i] = (ux * east - uy * north) * magnify
         Y[i] = Depth[i] * magnify * foreshorten
-
-
-def chart_land():
-    goto(0, 0)
-    wear("sea")
-    stamp()
-    island = 0
-    scale = magnify * 100
-    for _ in range(16):
-        island += 1
-        if abs(X[island]) < 240 + 75 * magnify and abs(Y[island]) < 140 + 64 * magnify:
-            goto(X[island], Y[island])
-            wear(join("isle", (island + region) % 6))
-            stamp()
-    scale = 100
+        # A clipped airport gets one selectable edge dot. The same flag
+        # controls its drawing, hit testing and quick-tap input target.
+        OnMap[i] = 0
+        if abs(X[i]) < 226 and abs(Y[i]) < 124:
+            if X[i] < 226 - 40 * tilt or Y[i] < 8:
+                OnMap[i] = 1
 
 
 def focus_alert():
@@ -204,10 +331,9 @@ def focus_alert():
 
 
 def center_airport():
-    camX = WorldX[focus]
-    camY = WorldY[focus]
-    driftX = 0
-    driftY = 0
+    prepare_move()
+    goalX = WorldX[focus]
+    goalY = WorldY[focus]
 
 
 def draw_route():
@@ -307,6 +433,9 @@ def edge_position():
         ratio = abs(Y[i]) / 126
     edgeX = X[i] / ratio
     edgeY = Y[i] / ratio
+    # Leave the floating tools clear without losing access to edge dots.
+    if tilt > 0 and edgeX > 193 and edgeY > 8:
+        edgeX = edgeX - (edgeX - 193) * tilt
 
 
 def edge():
@@ -324,12 +453,12 @@ def edge():
 def pick_edge():
     # Use the drawn dot instead of the projected airport outside the map.
     focus = 0
-    if abs(mx) > 214 or abs(my) > 113:
+    if abs(mx) > 180 or abs(my) > 113:
         near = 12 * 12
         i = 0
         for _ in range(ports):
             i += 1
-            if not (abs(X[i]) < 226 and abs(Y[i]) < 124):
+            if OnMap[i] == 0:
                 edge_position()
                 gap = (mx - edgeX) * (mx - edgeX) + (my - edgeY) * (my - edgeY)
                 if gap < near:
@@ -345,7 +474,7 @@ def arc_height():
 
 def segment_count():
     segments = 1
-    if view == 1:
+    if apex > 0.25:
         segments = 12
         if apex < 36:
             segments = 8
@@ -356,7 +485,7 @@ def segment_count():
 def sort_islands():
     # Panning translates every depth by the same amount. Only yaw and
     # the region change the relative order of the sixteen islands.
-    sortedAt = orbit
+    sortedAt = yaw
     candidate = 0
     for _ in range(16):
         candidate += 1
@@ -371,74 +500,97 @@ def sort_islands():
         Order[rank] = candidate
 
 
+def project_land():
+    # All islands stay in world space. The six sets of contour offsets can be
+    # shared and cached across frames, even when the view is being panned.
+    cachedYaw = yaw
+    cachedPitch = elevation
+    cachedZoom = magnify
+    clear(MapDX)
+    clear(MapDY)
+    p = 0
+    for _ in range(countof(LandX)):
+        p += 1
+        append(MapDX, (LandX[p] * east - LandY[p] * north) * magnify)
+        append(
+            MapDY,
+            ((LandX[p] * north + LandY[p] * east) * foreshorten + LandZ[p] * rise)
+            * magnify,
+        )
+    brush = (
+        4
+        * magnify
+        * foreshorten
+        / sqrt(east * east + north * north * foreshorten * foreshorten)
+        + 1
+    )
+
+
 def relief():
-    wear("deep")
+    wear("sea")
     goto(0, 0)
     stamp()
-    if not sortedAt == orbit:
+    if not sortedAt == yaw:
         sort_islands()
-    band = round((pitch - 22) / 6)
+    if (
+        not cachedYaw == yaw
+        or not cachedPitch == elevation
+        or not cachedZoom == magnify
+    ):
+        project_land()
     k = 0
     for _ in range(16):
         k += 1
         island = Order[k]
-        if abs(X[island]) < 240 + 85 * magnify and abs(Y[island]) < 150 + 90 * magnify:
-            terrain()
-    scale = 100
+        baseX = X[island]
+        baseY = Y[island]
+        if abs(baseX) < 240 + 99 * magnify and abs(baseY) < 141 + 99 * magnify:
+            landform = (island + region) % 6
+            p = IslandStart[landform + 1]
+            run = landform * 11
+            paint("#214359")
+            draw_contour()
+            paint("#19374c")
+            fill_contour()
+            paint("#376479")
+            draw_contour()
+            paint("#1e4356")
+            fill_contour()
+            paint("#32586a")
+            draw_contour()
+            paint("#245264")
+            fill_contour()
+            paint("#386978")
+            draw_contour()
+            paint("#2d626d")
+            fill_contour()
+            paint("#427b80")
+            draw_contour()
+            paint("#417e80")
+            fill_contour()
+            paint("#579390")
+            draw_contour()
 
 
-def terrain():
-    # Circular horizontal sections sample different heights of the island.
-    # Their projected centers and the two offset peaks use the same basis
-    # as the runway and the plane's flight path.
-    baseX = X[island]
-    baseY = Y[island]
-    bearing = (island * 137 + region * 51 + orbit) % 360
-    along = cos(bearing) * magnify
-    away = sin(bearing) * magnify * foreshorten
-    radius = 31 + (island * 11 + region * 13) % 15
-    layer = 0
-    # When the four shore contours are only a pixel apart, combine them
-    # into a single section for each lobe. Peaks keep their own heights.
-    layers = 4
-    if magnify < 0.8:
-        layers = 1
-    for _ in range(layers):
-        if layers == 1:
-            wear(join("shore", band))
-            z = 0
-        else:
-            wear(join(join(join("stratum", band), "_"), layer))
-            z = (layer * 3 - 9) * rise * magnify
-        goto(baseX, baseY + z)
-        scale = (radius + 10 - layer * 5) * magnify * 2
-        stamp()
-        offset = radius * 0.86
-        goto(baseX + offset * along, baseY + offset * away + z)
-        scale = (radius * 0.72 + 8 - layer * 4) * magnify * 2
-        stamp()
-        if island % 3 > 0:
-            offset = 0 - radius * 0.82
-            goto(
-                baseX + offset * along - 10 * away / foreshorten,
-                baseY + offset * away + 10 * along * foreshorten + z,
-            )
-            scale = (radius * 0.66 + 8 - layer * 4) * magnify * 2
-            stamp()
-        layer += 1
-    side = -1
-    if away > 0:
-        side = 1
-    for _ in range(2):
-        height = 12 + (island * 19 + side * 23) % 23
-        level = 0
-        if side > 0 or island % 3 > 0:
-            for _ in range(4):
-                offset = side * (radius * 0.69 + level * 1.3)
-                z = 2 + level * height / 3
-                goto(baseX + offset * along, baseY + offset * away + z * rise * magnify)
-                scale = (radius * 0.43 + 5 - level * 4.5) * magnify * 2
-                wear(join(join(join("stratum", band), "_"), level + 4))
-                stamp()
-                level += 1
-        side = 0 - side
+def draw_contour():
+    run += 1
+    width(1)
+    p += 1
+    native_goto(baseX + MapDX[p], baseY + MapDY[p])
+    lower()
+    for _ in range(Runs[run]):
+        p += 1
+        native_goto(baseX + MapDX[p], baseY + MapDY[p])
+    lift()
+
+
+def fill_contour():
+    run += 1
+    width(brush)
+    for _ in range(Runs[run]):
+        p += 1
+        native_goto(baseX + MapDX[p], baseY + MapDY[p])
+        lower()
+        p += 1
+        native_goto(baseX + MapDX[p], baseY + MapDY[p])
+        lift()

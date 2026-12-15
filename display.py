@@ -112,7 +112,7 @@ def born():
         align_target()
 
 def align_target():
-    if mode==1 and not port>ports and abs(X[port])<223 and abs(Y[port])<119:
+    if mode==1 and not port>ports and OnMap[port]==1:
         if not small == compact:
             small = compact
             native_size(100-small*28)
