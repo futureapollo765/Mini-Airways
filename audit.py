@@ -48,6 +48,13 @@ def audit(label):
         p = json.loads(raw)
         assert p["extensions"] == ["pen"]
         assert all(not m["visible"] and not m["value"] for m in p["monitors"])
+        assert [t["name"] for t in p["targets"]] == [
+            "Stage",
+            "Airport input",
+            "Dispatch",
+        ]
+        for key, values in geometry.items():
+            assert p["targets"][2]["lists"][key][1] == values, key
         expected = {"project.json"}
         ids = set()
         largest = 0

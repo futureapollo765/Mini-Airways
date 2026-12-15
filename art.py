@@ -267,7 +267,7 @@ for n, t in enumerate(
         "Network restored   •   Press Play to continue",
         "Drag to orbit   •   Tap the four arrows to pan",
         "The other plane will return after landing",
-        "A change is already scheduled on this link",
+        "Drag to pan   •   Tap the ring to orbit",
     ]
 ):
     save(
@@ -368,7 +368,7 @@ for key, title, reasons in [
 ]:
     save(key + "1", 114, 34, button(0, 0, 111, title, gold))
     for state, reason in reasons.items():
-        tone = "#93a4b5"
+        tone = "#a1b1c1"
         save(
             key + str(state),
             114,
@@ -377,8 +377,8 @@ for key, title, reasons in [
             + rect(0, 0, 109, 29, "#1a2b3b", 9)
             + path("M-45 -1 V-3 A3 3 0 0 1 -39 -3 V-1", "#73889b", 1.4)
             + rect(-42, -2, 9, 7, "#73889b", 1.8)
-            + txt(4, 5.4, title, 11, tone)
-            + txt(4, -6.2, reason, 9.3, "#91a2b3", weight=400),
+            + txt(5, 6, title, 11, tone)
+            + txt(5, -6, reason, 10, "#9aafc2"),
         )
 
 for n, title, sub in [
@@ -669,6 +669,7 @@ save(
 )
 # A chart with a stationary instrument strip over moving geography.
 save("sea", 480, 360, chart(1, []))
+save("shade", 480, 360, rect(0, 0, 480, 360, "#071523"))
 for i, color in enumerate([mint, gold, red]):
     save(
         "edge" + str(i),

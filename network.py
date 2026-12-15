@@ -14,8 +14,6 @@ def start():
 
     pressScale = 100
     pressVelocity = 0
-    toastY = -26
-    toastVelocity = 0
     notice = -1
     pulse = 0
     career = 0
@@ -118,7 +116,7 @@ def frame():
     motion()
     # Pen persists without restamping every island or every page of a save.
     # Give the VM a redraw boundary on still frames without changing the ink.
-    if still > 0.85 and ((mode == 1 and paused == 1) or (mode == 17 and spring == 0)):
+    if still > 0.85 and ((mode == 1 and paused == 1) or (inPanel == 1 and spring == 0)):
         show()
         hide()
     else:
@@ -855,44 +853,80 @@ def draw():
     alpha = 0
     offsetY = 0
     offsetX = 0
-    if mode == 0 or mode > 1:
-        goto(0, 0)
+    turn(90)
+    goto(0, 0)
+    if mode == 1 or inPanel == 1:
+        draw_world()
+        if sheet > 0:
+            # Keep the exact chart under a modal through entry and exit.
+            # Drawing the outgoing sheet never changes the input mode.
+            goto(0, 0)
+            alpha = 100 - 70 * sheet * (2 - sheet)
+            wear("shade")
+            stamp()
+            page = lastPanel
+            alpha = 100 * (1 - sheet) * (1 - sheet)
+            zoom = 94 + 6 * sheet
+            offsetY = -10 * (1 - sheet)
+            if swapping == 1 and inPanel == 1:
+                alpha += (100 - alpha) * 0.75 * spring
+                zoom = zoom - 3 * spring
+                offsetY = offsetY - 5 * spring
+            draw_page()
+    else:
         wear("base")
         stamp()
         zoom = 100 - 4 * spring
-        alpha = 80 * fade
+        alpha = 80 * spring
         if mode == 0:
             offsetX = slide
-    turn(90)
+        page = mode
+        draw_page()
+    hide()
+
+
+def draw_world():
+    relief()
+    airspace()
+    # The toolbar masks the lower edge of an arriving or departing tip.
+    advisories()
     goto(0, 0)
-    if mode == 10:
+    wear("hud")
+    stamp()
+    instruments()
+    if tilt > 0:
+        map_tools()
+
+
+def draw_page():
+    if page == 10:
         home()
-    if mode == 11:
+    if page == 11:
         wear("settings")
         stamp()
         settings_switches()
-    if mode == 13:
+    if page == 13:
         wear("choose")
         stamp()
-    if mode == 14:
+    if page == 14:
         alpha = 0
         zoom = 100
         wear("load")
         stamp()
-    if mode == 15:
+    if page == 15:
         wear("save")
         stamp()
-    if mode == 17:
+    if page == 17:
         show_page()
-    if mode == 16:
+    if page == 16:
         wear("invalid")
         stamp()
-    if mode == 12:
+    if page == 12:
         wear("about")
         stamp()
-    if mode == 8:
+    if page == 8:
         logbook()
-    if mode == 9:
+    if page == 9:
         wear("directorySingle")
         if total == links:
             wear("directoryEmpty")
@@ -900,7 +934,7 @@ def draw():
             wear(join("directory", directoryPage))
         stamp()
         directory()
-    if mode == 0:
+    if page == 0:
         wear(join("menu", region))
         stamp()
         goto(-151, 125)
@@ -924,37 +958,26 @@ def draw():
             goto(0, 48)
             wear(join("tip", message))
             stamp()
-    if mode == 1:
-        relief()
-        airspace()
-        # The toolbar masks the lower edge of an arriving or departing tip.
-        advisories()
-        goto(0, 0)
-        wear("hud")
-        stamp()
-        instruments()
-        if tilt > 0:
-            map_tools()
-    if mode == 2:
+    if page == 2:
         terminal_panel()
-    if mode == 3:
+    if page == 3:
         service_panel()
-    if mode == 4:
+    if page == 4:
         wear("reward")
         stamp()
-    if mode == 18:
+    if page == 18:
         wear("events")
         stamp()
-    if mode == 5:
+    if page == 5:
         wear("help")
         stamp()
-    if mode == 6 or mode == 7:
-        if mode == 6:
+    if page == 6 or page == 7:
+        if page == 6:
             wear("options")
         else:
             wear("lost")
         stamp()
-        if mode == 7:
+        if page == 7:
             py = 16
             px = -98
             value = score
@@ -979,7 +1002,6 @@ def draw():
             py = 4
             value = score
             centered_number()
-    hide()
 
 
 def show_page():
@@ -1157,50 +1179,72 @@ def instruments():
 
 def advisories():
     tip = -1
+    if charter > 0:
+        tip = 21
     if messageTime > 0:
         tip = message
+        if message == 18 and panMode == 1:
+            tip = 20
     if chosen > 0:
         tip = 1
     if reroute > 0:
         tip = 10
     if warning > 0:
         tip = 7
-        py = -124
-        px = 190
-        value = ceiling(20 - warning)
-        number()
-        goto(-183, -124)
-        wear(join("code", danger))
-        stamp()
-    if tip == -1 and charter > 0:
-        goto(0, -124)
-        wear("charter")
-        stamp()
-        goto(-54, -124)
-        wear(join("code", pickup))
-        stamp()
-        goto(4, -124)
-        wear(join("code", dropoff))
-        stamp()
-        py = -124
-        px = 119
-        value = ceiling(charter)
-        number()
-    if tip > -1:
+    if not tip == notice and tip > -1:
+        previousTip = notice
         notice = tip
-        goal = 0
-    else:
-        goal = -26
-    if reduced == 0:
-        toastVelocity = toastVelocity * 0.48 + (goal - toastY) / 7
-        toastY += toastVelocity
-    else:
-        toastY = goal
-    if notice > -1 and toastY > -25 and not (tip == -1 and charter > 0):
-        goto(0, -124 + toastY)
-        alpha = abs(toastY) * 3
-        wear(join("tip", notice))
-        stamp()
+        Motion[46] = 0
+        Speeds[46] = 0
+        if tip == 7 or Motion[47] == 0:
+            # Don't delay an urgent countdown or replay a hidden message.
+            previousTip = -1
+            Motion[46] = 1
+    channel = 46
+    springGoal = 1
+    animate()
+    channel = 47
+    springGoal = 0
+    if tip > -1:
+        springGoal = 1
+    animate()
+    if Motion[47] > 0:
+        strength = Motion[47]
+        card = notice
+        if previousTip > -1 and Motion[46] < 1:
+            strength = strength * abs(2 * Motion[46] - 1)
+            if Motion[46] < 0.5:
+                card = previousTip
+        # Move the entire row as one piece, including badges and countdowns.
+        rowY = -124 - 18 * (1 - strength)
+        alpha = 100 * (1 - strength)
+        goto(0, rowY)
+        if card == 21:
+            wear("charter")
+            stamp()
+            goto(-54, rowY)
+            wear(join("code", pickup))
+            stamp()
+            goto(4, rowY)
+            wear(join("code", dropoff))
+            stamp()
+            py = rowY
+            px = 119
+            value = ceiling(charter)
+            if value < 0:
+                value = 0
+            number()
+        else:
+            wear(join("tip", card))
+            stamp()
+            if card == 7 and warning > 0:
+                py = rowY
+                px = 190
+                value = ceiling(20 - warning)
+                number()
+                goto(-183, rowY)
+                wear(join("code", danger))
+                stamp()
         alpha = 0
 
 
@@ -1248,7 +1292,8 @@ def upgraded():
 
 
 def terminal_panel():
-    terminal_actions()
+    if mode == 2:
+        terminal_actions()
     wear("terminal")
     stamp()
     goto(0, -62)
@@ -1291,7 +1336,8 @@ def terminal_panel():
 
 
 def service_panel():
-    service_actions()
+    if mode == 3:
+        service_actions()
     wear("route")
     if mate > 0:
         wear("paired")
@@ -1384,7 +1430,7 @@ def directory():
             ):
                 service = i
                 mode = 3
-            if mode == 9 and selecting == 0 and floor(index / 20) == directoryPage:
+            if page == 9 and selecting == 0 and floor(index / 20) == directoryPage:
                 goto(cx, cy)
                 wear("chip0")
                 if not Change[i] == 0 or (
@@ -1447,45 +1493,42 @@ def motion():
     if mode == 1:
         instrument_motion()
     preferences()
-    # Persistent velocity is relative to the layout, never the drawn position.
+    panel_motion()
+    # Apply the same elapsed-time response to menus and region changes.
     if not previous == mode or not previousRegion == region:
         spring = 1
         velocity = 0
-        fade = 1
-        slide = 0
+        slideStart = 0
         if previous == 0 and mode == 0:
-            slide = 22
+            slideStart = 22
             if region < previousRegion:
-                slide = -22
+                slideStart = -22
         previous = mode
         previousRegion = region
-    if reduced == 1:
-        fade = 0
-        spring = 0
-        velocity = 0
-        slide = 0
-        pressScale = 100
-        pressVelocity = 0
-    else:
-        velocity = velocity * 0.48 - spring / 7
-        spring += velocity
-        slide = slide * 0.65
-        targetScale = 100
-        if mode == 0 and abs(mx + 69) < 83 and abs(my + 77) < 16:
-            targetScale = 102
+    if not spring == 0 or not velocity == 0:
+        springPos = spring
+        springSpeed = velocity
+        springGoal = 0
+        spring_step()
+        spring = springPos
+        velocity = springSpeed
+    slide = slideStart * spring
+    if mode == 0:
+        springGoal = 100
+        if (
+            reduced == 0
+            and not career < Unlock[region]
+            and abs(mx + 69) < 83
+            and abs(my + 77) < 16
+        ):
+            springGoal = 102
             if held == 1:
-                targetScale = 97
-        pressVelocity = pressVelocity * 0.48 + (targetScale - pressScale) / 7
-        pressScale += pressVelocity
-        if abs(spring) < 0.001 and abs(velocity) < 0.001:
-            spring = 0
-            velocity = 0
-        if abs(slide) < 0.1:
-            slide = 0
-    if fade > 0:
-        fade = fade - realTime / 0.25
-        if fade < 0:
-            fade = 0
+                springGoal = 97
+        springPos = pressScale
+        springSpeed = pressVelocity
+        spring_step()
+        pressScale = springPos
+        pressVelocity = springSpeed
     if pulse < 1:
         pulse += realTime / 0.5
     scale = 100
@@ -1494,13 +1537,8 @@ def motion():
 
 def reset_badges():
     clear(Badges)
-    clear(ButtonScale)
-    clear(ButtonSpeed)
     for _ in range(6):
         append(Badges, 0)
-    for _ in range(3):
-        append(ButtonScale, 100)
-        append(ButtonSpeed, 0)
 
 
 def home():
@@ -1533,20 +1571,14 @@ def home():
     btn = 0
     for _ in range(3):
         anchor = 3 - btn * 47
-        targetScale = 100
+        channel = 43 + btn
+        springGoal = 0
         if reduced == 0 and abs(mx) < 106 and abs(my - anchor) < 19:
+            springGoal = 1
             if held == 1:
-                targetScale = 97
-            else:
-                targetScale = 102
-        idx = btn + 1
-        ButtonSpeed[idx] = (
-            ButtonSpeed[idx] * 0.48 + (targetScale - ButtonScale[idx]) / 7
-        )
-        ButtonScale[idx] = ButtonScale[idx] + ButtonSpeed[idx]
-        scale = ButtonScale[idx]
-        if reduced == 1:
-            scale = 100
+                springGoal = -1.5
+        animate()
+        scale = 100 + 2 * springPos
         goto(0, anchor)
         wear(join("action", btn))
         stamp()

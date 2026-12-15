@@ -9,7 +9,10 @@ async function run() {
   vm.attachStorage(new (require("scratch-storage").ScratchStorage)());
   await vm.loadProject(fs.readFileSync(process.argv[2] || "Mini Airways.sb3"));
 
-  const fields = { ...rt.targets[0].variables, ...rt.targets[1].variables };
+  const dispatch = rt.targets.find((t) => t.getName() === "Dispatch");
+  assert(dispatch);
+  assert.equal(vm.editingTarget.getName(), "Airport input");
+  const fields = { ...rt.getTargetForStage().variables, ...dispatch.variables };
   const v = new Proxy(
     {},
     {
@@ -22,6 +25,7 @@ async function run() {
   );
   // The TurboWarp compiler can inline Pen blocks. Observe costume choices
   // on the Dispatch sprite in both runtimes, before stamping.
+  const artNames = new Set(dispatch.sprite.costumes.map((c) => c.name));
   let frameChoices = null;
   let choices = 0,
     glyphs = "",
@@ -31,6 +35,7 @@ async function run() {
       return artwork;
     },
     set(name) {
+      if (!artNames.has(name)) throw new Error("Missing costume " + name);
       choices++;
       if (frameChoices) frameChoices.push([name, +v.drawX, +v.drawY]);
       artwork = name;
@@ -144,6 +149,7 @@ async function run() {
   eq(v.reduced, 0);
   click(117, 31);
   eq(v.labels, 0);
+  assert(v.Motion[0] > 0 && v.Motion[0] < 1, "switch should still be moving");
   click(117, 31);
   click(117, -11);
   eq(v.sound, 0);
@@ -291,7 +297,19 @@ async function run() {
   click(108, 160);
   click(...pos(1));
   mode(2);
-  hasArt("hall0", "gate0");
+  assert(v.sheet > 0 && v.sheet < 1, "terminal should open over the map");
+  hasArt("sea", "shade", "terminal", "hall0", "gate0");
+  step(10);
+  eq(v.sheet, 1);
+  click(0, -104);
+  mode(1);
+  assert(v.sheet > 0 && v.sheet < 1, "terminal should ease out");
+  hasArt("sea", "shade", "terminal");
+  click(...pos(1));
+  mode(2);
+  assert(v.sheet > 0 && v.sheet < 1, "reverse a closing panel");
+  step(10);
+  eq(v.sheet, 1);
   click(0, -62);
   click(120, -62);
   mode(2);
@@ -431,14 +449,14 @@ async function run() {
   settle();
   resourceBar();
   sameMap();
-  hasArt("active1", "tool2", "tool3");
+  hasArt("active1", "tool2", "tool3", "tip18");
   click(-100, -159);
   eq(v.panMode, 0);
   quickTap(218, 78);
   eq(v.panMode, 1);
   assert(v.Motion[9] > 0 && v.Motion[9] < 1);
   step(6);
-  hasArt("active2", "hint2");
+  hasArt("active2", "hint2", "tip20");
   step(12);
   eq(v.Motion[7], 0);
   click(218, 116);
@@ -455,11 +473,14 @@ async function run() {
   settle();
   eq(v.orbit, 0);
   eq(v.pitch, 45);
+  // A saved heading rounded up to 360 must still finish a move.
+  v.orbit = 360;
   click(70, -159);
   assert(v.magnify > 1 && v.magnify < 1.25);
   click(70, -159);
   settle();
   eq(v.magnify, 1.5625);
+  eq(v.orbit, 0);
   click(122, -159);
   assert(v.camX > 0 && v.camX < v.WorldX[1]);
   settle();
@@ -489,7 +510,14 @@ async function run() {
   click(204, 160);
   click(103, 4);
   eq(v.reduced, 1);
+  eq(v.sheet, 1);
   click(-60, -90);
+  eq(v.sheet, 0);
+  click(...pos(1));
+  mode(2);
+  eq(v.sheet, 1);
+  click(0, -104);
+  eq(v.sheet, 0);
   click(-91, 160);
   eq(v.tilt, 0);
   eq(v.tiltVelocity, 0);

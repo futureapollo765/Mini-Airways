@@ -28,9 +28,17 @@ def reset_motion():
     # 26..41 give each airport its own hover ring.
     hintTool = 0
     hintTime = 0
+    # 42 presents the in-game sheet over the moving map.
+    sheet = 0
+    lastPanel = 0
+    inPanel = 0
+    swapping = 0
     clear(Motion)
     clear(Speeds)
-    for _ in range(41):
+    # 43..45 home actions, 46 message change, 47 notification row.
+    notice = -1
+    previousTip = -1
+    for _ in range(47):
         append(Motion, 0)
         append(Speeds, 0)
     Motion[1] = labels
@@ -134,7 +142,12 @@ def hud_button():
     buttonID += 1
     channel = 13 + buttonID
     springGoal = 0
-    if reduced == 0 and abs(mx - drawX) < halfWidth and abs(my - drawY) < 15:
+    if (
+        mode == 1
+        and reduced == 0
+        and abs(mx - drawX) < halfWidth
+        and abs(my - drawY) < 15
+    ):
         springGoal = 1
         if held == 1:
             springGoal = -1
@@ -244,3 +257,29 @@ def action_button():
         scale = 100 + 3 * springPos
     stamp()
     scale = 100
+
+
+def panel_motion():
+    # Modal pages share a presentation spring. A second tap can reverse it
+    # immediately. Paging within a sheet does not dismiss the backdrop.
+    inPanel = 0
+    if (mode > 1 and mode < 8) or mode == 9 or mode == 15 or mode == 17 or mode == 18:
+        inPanel = 1
+        if not previous == mode:
+            swapping = 0
+            if not previous == 1 and sheet > 0:
+                swapping = 1
+        lastPanel = mode
+        toolHit = 0
+    if mode == 1 or inPanel == 1:
+        channel = 42
+        springGoal = inPanel
+        animate()
+        sheet = springPos
+        # A flight can finish its final trip while its sheet is fading.
+        if mode == 1 and lastPanel == 3 and From[service] == 0:
+            sheet = 0
+    else:
+        Motion[42] = 0
+        Speeds[42] = 0
+        sheet = 0

@@ -121,7 +121,7 @@ def prepare_move():
         goalX = camX
         goalY = camY
         goalZoom = magnify
-        goalOrbit = orbit
+        goalOrbit = orbit % 360
         goalPitch = pitch
         speedX = 0
         speedY = 0

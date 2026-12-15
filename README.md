@@ -20,7 +20,9 @@ Build a small island airline in Scratch 3. Draw your first route, keep the queue
 
 *Both previews replay Pen commands from the same paused week-eight save at twice the stage resolution.*
 
-**2D and 3D share a single map.** Press **V** or tap the view button to tilt the chart. You can reverse the tilt at any time. The camera keeps its center and zoom, and the route distances stay fixed. In 3D the three round controls on the right select **Orbit**, **Pan** or **Reset** from top to bottom. Mint marks the active drag mode. Hover over a control to see its name. The bottom bar always shows Fleet, Links, Hall, Permits and Kits.
+[Watch the 15-second camera tour](docs/camera-tour.mp4) to see a network tilt, rotate, pan and return to the chart. The clip replays the game’s Pen commands at 30 frames per second and shows the gray locks on airport and aircraft upgrades.
+
+**2D and 3D share a single map.** Press **V** or tap the view button to tilt the chart. You can reverse the tilt at any time. The camera keeps its center and zoom, and the route distances stay fixed. In 3D the three round controls on the right select **Orbit**, **Pan** or **Reset** from top to bottom. Mint marks the active drag mode. Hover over a control to see its name. The hint above the inventory follows the current drag mode. The bottom bar always shows Fleet, Links, Hall, Permits and Kits.
 
 ## Map and time controls
 
@@ -46,7 +48,7 @@ Eight regions unlock with career deliveries. Each can expand to 16 airports. A l
 
 ## Rebuild and test
 
-The editable SB3 is tracked alongside its generator. Rebuilding overwrites the SB3, so save any direct Scratch edits separately. Use Python 3.10 or later, a recent Node.js with npm and either Arial or Liberation Sans in regular and bold TTF files. Set `MA_FONT_DIR` if the generator cannot locate the fonts. The checked-in build uses Arial on macOS.
+The editor opens on the small **Airport input** sprite for a faster start. Select **Dispatch** for the game logic, Pen rendering and menu costumes. The repository includes both the editable SB3 and its generator. Rebuilding overwrites the SB3, so save any direct Scratch edits separately. Use Python 3.10 or later, a recent Node.js with npm and either Arial or Liberation Sans in regular and bold TTF files. Set `MA_FONT_DIR` if the generator cannot locate the fonts. The checked-in build uses Arial on macOS.
 
 ```sh
 npm ci --ignore-scripts

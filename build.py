@@ -506,26 +506,49 @@ from terrain import terrain_lists
 for name, data in terrain_lists().items():
     sprite["lists"]["L" + name][1] = data
 
-targets = [stage, sprite]
+dispatch = sprite
 sensor = target("Airport input")
-sensor["layerOrder"] = len(targets)
+sensor["layerOrder"] = 2
 sensor["costumes"] = [sprite["costumes"].pop()]
 assert sensor["costumes"][0]["name"] == "hit"
-targets.append(sensor)
 sprite = sensor
 B = sensor["blocks"]
 compile_stacks(a.parse(display.sensors))
+# Scratch opens the first sprite's block workspace on import. Keep that
+# workspace small and let players opt into the full Dispatch scripts.
+# Layer order is independent, so the input targets remain above Dispatch.
+sensor_stacks = [b for b in B.values() if b["topLevel"]]
+for root, (x, y) in zip(
+    sensor_stacks, [(45, 45), (45, 320), (690, 45), (690, 320), (352, 320)], strict=True
+):
+    root.update(x=x, y=y)
+sensor["comments"] = {
+    "welcome": dict(
+        blockId=None,
+        x=325,
+        y=45,
+        width=318,
+        height=225,
+        minimized=False,
+        text=(
+            "Mini Airways\n\nClick the green flag to start. Drag between airports to open a route. "
+            "Press V to change views or Space to pause.\n\n"
+            "This sprite catches quick taps. Choose Dispatch to edit the game, map and menus."
+        ),
+    )
+}
+targets = [stage, sensor, dispatch]
 for section, keys in [
     ("lists", ["LX", "LY", "LOnMap"]),
     ("variables", ["Vmode", "Vports", "Vcaptured", "Vcompact"]),
 ]:
     for key in keys:
-        stage[section][key] = targets[1][section].pop(key)
+        stage[section][key] = dispatch[section].pop(key)
         sensor[section].pop(key)
 # A real stage click can arrive entirely between two Pen redraws.
 sprite = stage
 B = stage["blocks"]
-stage["variables"]["Vtap"] = targets[1]["variables"].pop("Vtap")
+stage["variables"]["Vtap"] = dispatch["variables"].pop("Vtap")
 compile_stacks(a.parse("def clicked():\n    tap = 1"))
 project = dict(
     targets=targets,
