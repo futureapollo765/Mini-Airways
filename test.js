@@ -36,6 +36,7 @@ async function run() {
   // on the Dispatch sprite in both runtimes, before stamping.
   const artNames = new Set(dispatch.sprite.costumes.map((c) => c.name));
   let frameChoices = null;
+  let pickerFrame = null;
   let choices = 0,
     glyphs = "",
     artwork = v.artwork;
@@ -49,7 +50,7 @@ async function run() {
       // background, even while a menu or the camera is moving.
       if (v.lastArt === "") {
         assert(
-          name === "base" || name === "sea",
+          name === "home" || name === "sea",
           "missing first layer: " + name,
         );
         assert.deepEqual(
@@ -66,7 +67,24 @@ async function run() {
           [0, 0, 0, 0, 0, 100, 100, 90],
         );
       }
+      if (name === "airliner") {
+        assert.deepEqual(
+          [v.offsetX, v.offsetY, v.alpha, v.zoom, v.scale].map(Number),
+          [0, 0, 0, 100, 100],
+          "a card transition transformed a background flight",
+        );
+      }
       choices++;
+      if (pickerFrame && +v.mode === 0)
+        pickerFrame.set(name, [
+          +v.drawX,
+          +v.drawY,
+          +v.offsetX,
+          +v.offsetY,
+          +v.zoom,
+          +v.scale,
+          +v.alpha,
+        ]);
       if (frameChoices) frameChoices.push([name, +v.drawX, +v.drawY]);
       artwork = name;
       if (typeof name === "string" && name.startsWith("glyph"))
@@ -116,7 +134,8 @@ async function run() {
   frameChoices = [];
   vm.greenFlag();
   for (let warm = 0; warm < 10 && !frameChoices.length; warm++) tick();
-  assert.equal(frameChoices[0][0], "base");
+  assert.equal(frameChoices[0][0], "home");
+  assert.equal(frameChoices.filter(([n]) => n === "home").length, 1);
   for (const expected of [
     "home",
     "brand",
@@ -190,16 +209,25 @@ async function run() {
   };
   const settle = () => until(() => +v.travel === 0 && +v.tilt === +v.view, 32);
   mode(10);
+  const departure = +v.flyby;
   quickTap(0, -91);
   mode(12);
+  assert(v.flyby > departure, "flights must continue through About");
+  assert(v.spring > 0 && v.zoom < 100);
   quickTap(0, -104); // The previous Back position is now outside About.
   mode(12);
   quickTap(0, -52);
   mode(10);
   click(0, -44);
   mode(11);
+  const inSettings = +v.flyby;
+  tick();
+  assert(v.flyby > inSettings, "flights must continue in Settings");
   click(117, -53);
   eq(v.reduced, 1);
+  const frozen = +v.flyby;
+  tick();
+  eq(v.flyby, frozen);
   click(117, -53);
   eq(v.reduced, 0);
   click(117, 31);
@@ -221,8 +249,40 @@ async function run() {
   mode(13);
   click(0, 27);
   mode(0);
+  step(10);
+  pickerFrame = new Map();
   click(147, -9);
   eq(v.region, 2);
+  eq(v.spring, 0);
+  assert(pickerFrame.get("menu1")[2] < 0 && !pickerFrame.has("menu2"));
+  pickerFrame.clear();
+  tick();
+  tick();
+  assert(!pickerFrame.has("menu1") && pickerFrame.get("menu2")[2] > 0);
+  for (const [name, x, y] of [
+    ["picker", 0, 0],
+    ["pickerArrows", 0, -9],
+    ["backHome", -151, 125],
+    ["locked", -69, -77],
+  ])
+    assert.deepEqual(pickerFrame.get(name), [x, y, 0, 0, 100, 100, 0], name);
+  pickerFrame = null;
+  click(-147, -9);
+  eq(v.region, 1);
+  assert(v.Motion[64] > 0 && v.Motion[64] < 1 && v.slideStart < 0);
+  step(10);
+  click(-147, -9);
+  eq(v.region, 8);
+  assert(v.slideStart < 0);
+  click(147, -9);
+  eq(v.region, 1);
+  assert(v.slideStart > 0);
+  v.reduced = 1;
+  click(147, -9);
+  eq(v.region, 2);
+  eq(v.Motion[64], 0);
+  v.reduced = 0;
+  console.log("OK continuous menu flights and independent region picker");
   click(-69, -77);
   mode(0);
   eq(v.message, 8);
@@ -348,6 +408,45 @@ async function run() {
       label + " " + actual + " vs " + expected,
     );
   const keyState = (key, isDown) => vm.postIOData("keyboard", { key, isDown });
+  reset();
+  click(108, 160);
+  step(12);
+  const gauge = () => +v.Motion[48];
+  closeTo(gauge(), 3 / 60);
+  v.Waiting[0] = 42;
+  tick(1 / 30);
+  const firstFill = gauge();
+  assert(firstFill > 3 / 60 && firstFill < 0.7);
+  hasArt("sweep1", "mask1");
+  tick(1 / 30);
+  assert(gauge() > firstFill && gauge() < 0.7);
+  closeTo(v.Motion[49], 3 / 60);
+  step(10);
+  closeTo(gauge(), 0.7);
+  v.Waiting[0] = 67;
+  tick(1 / 30);
+  assert(gauge() > 0.7 && gauge() < 1);
+  hasArt("sweep2", "leading2");
+  step(12);
+  eq(gauge(), 1);
+  v.Capacity[0] = 90;
+  tick(1 / 30);
+  assert(gauge() < 1 && gauge() > 67 / 90);
+  v.Waiting[0] = 0;
+  tick(1 / 30);
+  const draining = gauge();
+  v.Waiting[0] = 45;
+  tick(1 / 30);
+  assert(gauge() < draining && gauge() > 0.5);
+  v.reduced = 1;
+  tick(1 / 30);
+  eq(gauge(), 0.5);
+  v.Waiting[0] = 0;
+  tick(1 / 30);
+  hasArt("empty");
+  console.log(
+    "OK independent capacity sweeps, immediate warnings and reduced motion",
+  );
   reset();
   click(108, 160);
   click(...pos(1));
@@ -777,6 +876,10 @@ async function run() {
     step(3);
     mode(14);
     assert(asked);
+    const flight = v.flyby;
+    step(4);
+    if (!+v.reduced)
+      assert.notEqual(v.flyby, flight, "flight paused at save prompt");
     rt.emit("ANSWER", code);
     await new Promise((resolve) => setImmediate(resolve));
     step(5);
@@ -1140,6 +1243,12 @@ async function run() {
   eq(v.ports, 16);
   eq(network(), 19);
   eq(v.score, 4006);
+  for (let n = 0; n < 16; n++)
+    closeTo(
+      v.Motion[48 + n],
+      Math.min(1, v.Waiting[n] / v.Capacity[n]),
+      "restored ring",
+    );
   eq(v.runPax, 0);
   eq(v.earnedBest, 0);
   eq(v.worldPax, previousRecord, "example save must not submit 4006");

@@ -179,17 +179,27 @@ def region_map(i):
     return r
 
 
+picker = rect(0, 0, 396, 302, ink, 24)
+picker += txt(0, 125, "N E W    G A M E", 10, mint)
+picker += txt(0, 86, "Choose a region", 28) + txt(
+    0, 53, "Connect the islands and keep passengers moving.", 12, dim, weight=400
+)
+picker += button(95, -77, 117, "Daily run", gold)
+picker += (
+    txt(-132, -117, "CAREER", 10, dim)
+    + txt(9, -117, "BEST", 10, dim)
+    + rect(138, -117, 66, 23, panel, 7)
+    + txt(138, -117, "Logbook", 11, mint)
+)
+save("picker", 396, 302, picker)
+save(
+    "pickerArrows",
+    312,
+    22,
+    path("M-144 -7 L-151 0 -144 7 M144 -7 L151 0 144 7", mint, 2),
+)
 for i, region in enumerate(regions):
-    card = rect(0, 0, 396, 302, ink, 24)
-    card += txt(0, 125, "N E W    G A M E", 10, mint)
-    card += txt(0, 86, "Choose a region", 28) + txt(
-        0, 53, "Connect the islands and keep passengers moving.", 12, dim, weight=400
-    )
-    card += (
-        rect(0, -9, 344, 78, panel, 15)
-        + path("M-144 2 L-151 9 -144 16 M144 2 L151 9 144 16", mint, 2)
-        + region_map(i)
-    )
+    card = rect(0, -9, 344, 78, panel, 15) + region_map(i)
     card += txt(60, 2, region, 16) + txt(
         60,
         -19,
@@ -197,14 +207,7 @@ for i, region in enumerate(regions):
         10,
         dim,
     )
-    card += button(95, -77, 117, "Daily run", gold)
-    card += (
-        txt(-132, -117, "CAREER", 10, dim)
-        + txt(9, -117, "BEST", 10, dim)
-        + rect(138, -117, 66, 23, panel, 7)
-        + txt(138, -117, "Logbook", 11, mint)
-    )
-    save("menu" + str(i + 1), 480, 360, card)
+    save("menu" + str(i + 1), 344, 78, f'<g transform="translate(0 -9)">{card}</g>')
 save(
     "locked",
     170,
@@ -228,21 +231,27 @@ for i, c in enumerate([mint, gold, red]):
     )
 for i, code in enumerate(codes, 1):
     save("tag" + str(i), 32, 12, txt(0, 0, code, 9, dim))
-for level in range(11):
-    c = mint if level < 7 else gold if level < 10 else red
-    gauge = ring(0, 0, 16, "#478b8f", ink, 1.6)
-    if level == 0:
-        gauge += ring(0, 16, 1.45, mint, mint, 0)
-    elif level == 10:
-        gauge += ring(0, 0, 16, red, "#412437", 2.6)
-    else:
-        a = level * math.pi / 5
-        gauge += path(
-            f"M0 -16 A16 16 0 {int(level>5)} 1 {16*math.sin(a)} {-16*math.cos(a)}",
-            c,
-            2.8,
-        )
-    save("gauge" + str(level), 40, 40, gauge)
+# A rotating half ring and a fixed half mask give every capacity value a
+# continuous endpoint, without one costume for each possible angle.
+rail = "#478b8f"
+
+
+def dial(face):
+    return ring(0, 0, 18.2, "none", face) + ring(0, 0, 16, rail, "none", 1.6)
+
+
+save("empty", 40, 40, dial(ink) + ring(0, 16, 1.4, mint, mint, 0))
+for i, c in enumerate([mint, gold, red]):
+    face = ink if i < 2 else "#412437"
+    sweep = dial(face)
+    sweep += f'<path d="M0 -16 A16 16 0 0 1 0 16" fill="none" stroke="{c}" stroke-width="2.8"/>'
+    sweep += ring(0, -16, 1.4, c, c, 0)
+    save("sweep" + str(i), 40, 40, sweep)
+    mask = f'<path d="M0 -17.8 A17.8 17.8 0 0 0 0 17.8Z" fill="{face}"/>'
+    mask += path("M0 -16 A16 16 0 0 0 0 16", rail, 1.6)
+    mask += ring(0, 16, 1.4, c, c, 0)
+    save("mask" + str(i), 40, 40, mask)
+    save("leading" + str(i), 40, 40, path("M0 -16 A16 16 0 0 1 0 16", c, 2.8))
 save("pick", 48, 48, ring(0, 0, 22, white, "none", 2))
 save("flight", 16, 16, ring(0, 0, 6, mint, ink, 1.5) + ring(0, 0, 1, mint, mint))
 for n, t in enumerate(
@@ -555,7 +564,6 @@ for i in range(2):
         rect(0, 0, 86, 23, ink, 6) + txt(0, 0, "–", 10, [mint, gold][i]),
     )
 
-save("base", 480, 360, chart(35, [(-237, 108), (229, -86), (-200, -163), (166, 180)]))
 save("launch", 170, 34, button(0, 0, 166, "Start network   ›"))
 save("arrival", 48, 48, ring(0, 0, 22, mint, "none", 2))
 for i in range(2):

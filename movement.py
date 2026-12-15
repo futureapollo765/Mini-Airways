@@ -38,7 +38,8 @@ def reset_motion():
     # 43..45 home actions, 46 message change, 47 notification row, 48 record.
     notice = -1
     previousTip = -1
-    for _ in range(48):
+    # 49..64 are the visible queue fractions. 65 moves only the region card.
+    for _ in range(65):
         append(Motion, 0)
         append(Speeds, 0)
     Motion[1] = labels
@@ -72,6 +73,23 @@ def preferences():
     channel = 3
     springGoal = reduced
     animate()
+
+
+def capacity_motion():
+    # Keep easing through pauses, panel transitions and camera movement.
+    # Only the indicator is delayed. The counts and warnings stay live.
+    rate = 17
+    tolerance = 0.0002
+    spring_rate()
+    portIndex = 0
+    for _ in range(ports):
+        portIndex += 1
+        channel = 48 + portIndex
+        springGoal = Waiting[portIndex] / Capacity[portIndex]
+        if springGoal > 1:
+            springGoal = 1
+        animate()
+    ui_rate()
 
 
 def instrument_motion():

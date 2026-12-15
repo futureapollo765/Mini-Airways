@@ -42,13 +42,20 @@ def start():
     last = clock
     while True:
         frame()
-        if mode == 14:
-            ask("Paste an MA1 save code. Leave blank to cancel.")
+        if mode == 14 and answerReady == 1:
+            answerReady = 0
             token = reply
             if length(token) == 0:
                 mode = 13
             else:
                 decode()
+
+
+def on_read_code():
+    # Waiting for text must not stop the flights behind the load card.
+    # Hand the answer back to the frame loop to decode between redraws.
+    ask("Paste an MA1 save code. Leave blank to cancel.")
+    answerReady = 1
 
 
 def frame():
@@ -270,6 +277,8 @@ def release():
             mode = 0
         if abs(mx) < 106 and abs(my + 26) < 21:
             mode = 14
+            answerReady = 0
+            broadcast("Read code")
         if abs(mx) < 58 and abs(my + 104) < 17:
             mode = 10
     if screen == 15 and abs(mx) < 58 and abs(my + 104) < 17:
@@ -857,7 +866,7 @@ def draw():
     lastHeading = -999
     lastAlpha = -999
     lastSize = -999
-    # The first full-size, opaque base or sea stamp hides the Stage thumbnail.
+    # The first full-size, opaque home or sea stamp hides the Stage thumbnail.
     # Each screen redraws in one frame, including the first green-flag frame.
     erase()
     show()
@@ -886,12 +895,11 @@ def draw():
                 offsetY = offsetY - 5 * spring
             draw_page()
     else:
-        wear("base")
-        stamp()
+        # Flights and the island chart stay in Stage coordinates. Only the
+        # foreground card participates in entry springs and region slides.
+        menu_sky()
         zoom = 100 - 4 * spring
         alpha = 80 * spring
-        if mode == 0:
-            offsetX = slide
         page = mode
         draw_page()
     hide()
@@ -910,6 +918,29 @@ def draw_world():
         map_tools()
 
 
+def region_card():
+    # The chart moves between stationary hit targets. Restore the parent
+    # transform before stamping the chevrons or any of the other controls.
+    goto(0, -9)
+    cardAlpha = alpha
+    # Exchange the artwork at its dimmest point, so two region names never
+    # overlap. Both directions meet at the same scale and position.
+    dip = 4 * Motion[65] * (1 - Motion[65])
+    offsetX = slideStart * dip * (1 - 2 * Motion[65])
+    alpha += (100 - cardAlpha) * 0.84 * dip * dip
+    scale = 100 - 4 * dip
+    if Motion[65] > 0.5:
+        wear(join("menu", oldRegion))
+    else:
+        wear(join("menu", region))
+    stamp()
+    alpha = cardAlpha
+    scale = 100
+    offsetX = 0
+    wear("pickerArrows")
+    stamp()
+
+
 def draw_page():
     if page == 10:
         home()
@@ -921,8 +952,6 @@ def draw_page():
         wear("choose")
         stamp()
     if page == 14:
-        alpha = 0
-        zoom = 100
         wear("load")
         stamp()
     if page == 15:
@@ -947,8 +976,9 @@ def draw_page():
         stamp()
         directory()
     if page == 0:
-        wear(join("menu", region))
+        wear("picker")
         stamp()
+        region_card()
         goto(-151, 125)
         wear("backHome")
         stamp()
@@ -1111,21 +1141,27 @@ def draw_marker():
         blend = (Y[i] - 98) * Motion[1] / 14
         if blend > 1:
             blend = 1
+    tint = 0
+    if not Waiting[i] < Capacity[i] * 0.7:
+        tint = 1
+    if not Waiting[i] < Capacity[i]:
+        tint = 2
     if blend < 1:
-        fillLevel = floor(10 * Waiting[i] / Capacity[i])
-        if Waiting[i] > 0 and fillLevel < 1:
-            fillLevel = 1
-        if fillLevel > 10:
-            fillLevel = 10
         alpha = 100 * blend * blend
-        wear(join("gauge", fillLevel))
+        fillLevel = Motion[48 + i]
+        if fillLevel == 0:
+            wear("empty")
+        else:
+            turn(360 * fillLevel - 90)
+            wear(join("sweep", tint))
+            stamp()
+            turn(90)
+            if fillLevel < 0.5:
+                wear(join("mask", tint))
+            else:
+                wear(join("leading", tint))
         stamp()
     if blend > 0:
-        tint = 0
-        if Waiting[i] > Capacity[i] * 0.7 - 1:
-            tint = 1
-        if Alarm[i] > 0:
-            tint = 2
         alpha = 100 * (1 - blend)
         wear(join("compact", tint))
         stamp()
@@ -1538,17 +1574,27 @@ def motion():
         instrument_motion()
     preferences()
     panel_motion()
-    # Apply the same elapsed-time response to menus and region changes.
-    if not previous == mode or not previousRegion == region:
+    if mode == 1 or inPanel == 1:
+        capacity_motion()
+    if not previous == mode:
         spring = 1
         velocity = 0
-        slideStart = 0
-        if previous == 0 and mode == 0:
-            slideStart = 22
-            if region < previousRegion:
-                slideStart = -22
-        previous = mode
-        previousRegion = region
+        Motion[65] = 0
+        Speeds[65] = 0
+    if previous == 0 and mode == 0 and not previousRegion == region:
+        # A quick opposite tap reverses the running slide in place.
+        if region == oldRegion and Motion[65] > 0:
+            Motion[65] = 1 - Motion[65]
+            Speeds[65] = 0 - Speeds[65]
+        else:
+            Motion[65] = 1
+            Speeds[65] = 0
+        oldRegion = previousRegion
+        slideStart = 14
+        if (region - previousRegion) % 8 == 7:
+            slideStart = -14
+    previous = mode
+    previousRegion = region
     if not spring == 0 or not velocity == 0:
         springPos = spring
         springSpeed = velocity
@@ -1556,8 +1602,14 @@ def motion():
         spring_step()
         spring = springPos
         velocity = springSpeed
-    slide = slideStart * spring
     if mode == 0:
+        if Motion[65] > 0 or not Speeds[65] == 0:
+            rate = 21
+            spring_rate()
+            channel = 65
+            springGoal = 0
+            animate()
+            ui_rate()
         springGoal = 100
         if (
             reduced == 0
@@ -1585,13 +1637,11 @@ def reset_badges():
         append(Badges, 0)
 
 
-def home():
+def menu_sky():
     wear("home")
     stamp()
     if reduced == 0:
         flyby = (flyby + realTime / 13) % 1
-    else:
-        flyby = 0.44
     headingSide = 1
     fraction = flyby
     for _ in range(2):
@@ -1609,6 +1659,10 @@ def home():
         headingSide = -1
         fraction = (flyby + 0.89) % 1
     turn(90)
+    goto(0, 0)
+
+
+def home():
     goto(0, 90)
     wear("brand")
     stamp()

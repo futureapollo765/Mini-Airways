@@ -14,7 +14,7 @@ The [thumbnail](docs/thumbnail.png) appears once per fresh project load. The gre
 
 1. Drag from BAY to KAI. You can also tap BAY, choose **Connect** and tap KAI. Each new link uses one aircraft, one route permit and a gate at each airport.
 2. When another airport opens, connect it to the network. Passengers transfer automatically along the fastest available path. Only arrivals at their final destination count toward PAX.
-3. Tap an airport to inspect demand by destination. Amber starts at 70% capacity. A terminal that stays full for 20 simulation seconds ends the run.
+3. Tap an airport to inspect demand by destination. The ring eases toward the new queue size. The count and warning color update immediately. Amber starts at 70% capacity. A terminal that stays full for 20 simulation seconds ends the run.
 4. Tap a line or its midpoint to manage a flight. **Menu → Routes** works even when lines overlap. Add a second plane or apply a seat kit. On a paired route, **Other plane** switches the selected aircraft and **Recall other** brings the other aircraft back after landing. Recall the extra before rerouting.
 5. Each week supplies more aircraft and links. Choose a bonus aircraft, gate permit, terminal expansion or seat kit. Spend permits and expansions at an airport and kits on a plane. A gray lock explains why an upgrade is unavailable. Tapping it leaves the panel open and uses no supplies.
 
@@ -39,7 +39,7 @@ The [thumbnail](docs/thumbnail.png) appears once per fresh project load. The gre
 | Inspect terrain | Choose **3D** or press **V**. Drag water in **Orbit** mode, or use **A / D** to rotate and **W / S** to tilt. |
 | Change preferences | Open **Settings** for labels, sound and **Reduce motion**. Turn it on to switch views and move to camera destinations instantly. **Guide → Events** explains disruptions and rewards. |
 
-Eight regions unlock with career deliveries. Each can expand to 16 airports. A lightning badge means flights slow down. A crescent pauses departures. Fly a passenger directly from the pickup to the destination before a charter expires to earn a seat kit. **Daily run** uses the local date. **Same seed** restarts the previous run.
+Eight regions unlock with career deliveries. Use the fixed arrows to change the map preview. Each region can expand to 16 airports. A lightning badge means flights slow down. A crescent pauses departures. Fly a passenger directly from the pickup to the destination before a charter expires to earn a seat kit. **Daily run** uses the local date. **Same seed** restarts the previous run.
 
 ## World best
 

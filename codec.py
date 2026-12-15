@@ -291,6 +291,9 @@ def restore_counts():
         for _ in range(ports):
             j += 1
             Waiting[i] = Waiting[i]+Queue[(i-1)*16+j]
+        Motion[48+i] = Waiting[i]/Capacity[i]
+        if Motion[48+i]>1:
+            Motion[48+i] = 1
     r = 0
     for _ in range(active):
         r += 1

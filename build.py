@@ -332,6 +332,12 @@ def mut(n):
     )
 
 
+def message(name):
+    key = "msg_" + name.lower().replace(" ", "_")
+    stage["broadcasts"][key] = name
+    return [name, key]
+
+
 def stack(stmts, p, slot=None):
     for s in stmts:
         if isinstance(s, (a.Assign, a.AugAssign)):
@@ -387,6 +393,9 @@ def stack(stmts, p, slot=None):
                 )
             elif n == "ask":
                 b = make("sensing_askandwait", p, [("QUESTION", args[0], 10)])
+            elif n == "broadcast":
+                b = block("event_broadcast", p)
+                B[b]["inputs"]["BROADCAST_INPUT"] = [1, [11, *message(args[0].value)]]
             elif n == "paint":
                 b = block("pen_setPenColorToColor", p)
                 B[b]["inputs"]["COLOR"] = [1, [9, args[0].value]]
@@ -481,6 +490,13 @@ def compile_stacks(code):
     for i, f in enumerate(code.body):
         if f.name == "start":
             b = block("event_whenflagclicked", None)
+        elif f.name.startswith("on_"):
+            label = f.name[3:].replace("_", " ").capitalize()
+            b = block(
+                "event_whenbroadcastreceived",
+                None,
+                {"BROADCAST_OPTION": message(label)},
+            )
         elif f.name == "born":
             b = block("control_start_as_clone", None)
         elif f.name == "clicked":
