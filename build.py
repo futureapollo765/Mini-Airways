@@ -4,7 +4,7 @@ import ast as a, base64, hashlib, io, json, math, os, struct, subprocess, wave, 
 from art import images, save
 from thumbnail import thumbnail
 from pathlib import Path
-import display, codec
+import display, codec, music
 
 code = display.lower(
     a.parse(
@@ -52,6 +52,23 @@ def target(name, stage=False):
 
 stage = target("Stage", True)
 sprite = target("Dispatch")
+
+stage["volume"] = music.volume
+for title in music.tracks:
+    audio = music.file(title).read_bytes()
+    key = hashlib.md5(audio).hexdigest()
+    assets[key + ".mp3"] = audio
+    stage["sounds"].append(
+        dict(
+            name=title,
+            assetId=key,
+            md5ext=key + ".mp3",
+            rate=music.rate,
+            sampleCount=music.samples(len(audio)),
+            dataFormat="mp3",
+            format="",
+        )
+    )
 
 buf = io.BytesIO()
 with wave.open(buf, "wb") as wavefile:
@@ -192,6 +209,9 @@ def field(n, ls=False):
         label = "☁ World best PAX"
         stage["variables"].setdefault(id, [label, 0, True])
         return {"VARIABLE": [label, id]}
+    if not ls and n in ("musicMuted", "requestedSong", "nowPlaying"):
+        stage["variables"].setdefault(id, [n, 0])
+        return {"VARIABLE": [n, id]}
     (sprite["lists"] if ls else sprite["variables"]).setdefault(
         id, [n, [] if ls else 0]
     )
@@ -396,6 +416,26 @@ def stack(stmts, p, slot=None):
             elif n == "broadcast":
                 b = block("event_broadcast", p)
                 B[b]["inputs"]["BROADCAST_INPUT"] = [1, [11, *message(args[0].value)]]
+            elif n == "stop_stage_threads":
+                assert sprite["isStage"]
+                b = block(
+                    "control_stop",
+                    p,
+                    {"STOP_OPTION": ["other scripts in stage", None]},
+                    mutation=dict(tagName="mutation", children=[], hasnext="true"),
+                )
+            elif n == "listen":
+                b = block("sound_playuntildone", p)
+                B[b]["inputs"]["SOUND_MENU"] = [
+                    3,
+                    [12, *field(args[0].id)["VARIABLE"]],
+                    block(
+                        "sound_sounds_menu",
+                        b,
+                        {"SOUND_MENU": [music.tracks[0], None]},
+                        True,
+                    ),
+                ]
             elif n == "paint":
                 b = block("pen_setPenColorToColor", p)
                 B[b]["inputs"]["COLOR"] = [1, [9, args[0].value]]
@@ -470,6 +510,8 @@ def stack(stmts, p, slot=None):
 
 
 commands = dict(
+    rest="control_wait DURATION",
+    set_volume="sound_setvolumeto VOLUME",
     show="looks_show",
     hide="looks_hide",
     native_size="looks_setsizeto SIZE",
@@ -578,7 +620,9 @@ for section, keys in [
 sprite = stage
 B = stage["blocks"]
 stage["variables"]["Vtap"] = dispatch["variables"].pop("Vtap")
-compile_stacks(a.parse("def clicked():\n    tap = 1"))
+compile_stacks(a.parse("def clicked():\n    tap = 1\n" + music.source))
+for i, root in enumerate(b for b in B.values() if b["topLevel"]):
+    root.update(x=[45, 45, 45, 555][i], y=[45, 225, 685, 45][i])
 project = dict(
     targets=targets,
     monitors=[

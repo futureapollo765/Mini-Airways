@@ -1284,7 +1284,28 @@ async function run() {
   assert.equal(restored.runtime.targets.length, 3);
   checkPreview(restored.runtime);
   assert(restored.runtime.getTargetForStage().variables.VworldPax.isCloud);
+  const sounds = (runtime) =>
+    runtime
+      .getTargetForStage()
+      .sprite.sounds.map((s) => [
+        s.name,
+        s.assetId,
+        s.dataFormat,
+        s.asset.data.length,
+      ]);
+  assert.deepEqual(sounds(restored.runtime), sounds(rt));
   console.log("OK VM save and reload");
+  await require("./test-music")({
+    vm,
+    v,
+    click,
+    step,
+    tick,
+    mode,
+    hasArt,
+    load,
+    example,
+  });
   await require("./test-cloud")(VM, project);
 }
 run()

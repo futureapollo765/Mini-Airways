@@ -28,6 +28,8 @@ def start():
     third = 0
     labels = 1
     sound = 1
+    requestedSong = -1
+    broadcast("Play music")
     replay = 0
     messageTime = 0
     reset_badges()
@@ -67,6 +69,9 @@ def frame():
         dt = 0
     realTime = dt
     still += dt
+    if not nowPlaying == lastSong:
+        lastSong = nowPlaying
+        still = 0
     if held == 1 or tap == 1 or captured > 0 or down or key("any"):
         still = 0
     if not pointerX == mx or not pointerY == my or abs(driftX) + abs(driftY) > 0.2:
@@ -303,6 +308,24 @@ def release():
         mode = 13
     if screen == 6 and abs(mx + 107) < 65 and abs(my - 4) < 15:
         save_game()
+    if (screen == 11 and abs(mx) < 156 and abs(my - 70) < 16) or (
+        screen == 6 and abs(mx - 144) < 35 and abs(my - 102) < 13
+    ):
+        musicFrom = screen
+        mode = 19
+    if screen == 19:
+        if abs(my + 104) < 17:
+            if abs(mx + 120) < 57:
+                musicMuted = 1 - musicMuted
+                broadcast("Music volume")
+            if abs(mx) < 57:
+                mode = musicFrom
+            if abs(mx - 120) < 57:
+                requestedSong = 0
+                broadcast("Play music")
+        if abs(mx) < 152 and my > -73 and my < 59:
+            requestedSong = floor((59 - my) / 22) + 1
+            broadcast("Play music")
     if screen == 11 and abs(mx) < 156:
         if abs(my - 31) < 18:
             labels = 1 - labels
@@ -947,7 +970,22 @@ def draw_page():
     if page == 11:
         wear("settings")
         stamp()
+        goto(21, 70)
+        wear(join("song", nowPlaying * (1 - musicMuted)))
+        stamp()
         settings_switches()
+    if page == 19:
+        wear("music")
+        stamp()
+        goto(0, 70 - 22 * Motion[66])
+        wear(join("playing", musicMuted))
+        stamp()
+        goto(0, 0)
+        wear("titles")
+        stamp()
+        goto(-120, -104)
+        wear(join("mute", musicMuted))
+        stamp()
     if page == 13:
         wear("choose")
         stamp()
@@ -1574,6 +1612,13 @@ def motion():
         instrument_motion()
     preferences()
     panel_motion()
+    if mode == 19:
+        channel = 66
+        springGoal = nowPlaying
+        if not previous == mode:
+            Motion[66] = nowPlaying
+            Speeds[66] = 0
+        animate()
     if mode == 1 or inPanel == 1:
         capacity_motion()
     if not previous == mode:

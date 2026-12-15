@@ -1,6 +1,7 @@
 """Check the Pen project, its single score variable and publication metadata."""
 
 import hashlib
+import music
 from terrain import terrain_lists
 import json
 import re
@@ -37,6 +38,8 @@ for path in Path("docs").rglob("*"):
             ), path.name
         else:
             scan(path.name, path.read_bytes())
+for path in Path("music").glob("*.md"):
+    scan(path.name, path.read_bytes())
 
 
 def audit(label):
@@ -55,6 +58,15 @@ def audit(label):
             "Dispatch",
         ]
         stage, sensor, dispatch = p["targets"]
+        for key in ("variables", "lists"):
+            assert stage[key].keys().isdisjoint(sensor[key])
+            assert stage[key].keys().isdisjoint(dispatch[key])
+        assert stage["volume"] == music.volume
+        assert [s["name"] for s in stage["sounds"]] == list(music.tracks)
+        assert [s["name"] for s in dispatch["sounds"]] == ["Signal"]
+        assert not sensor["sounds"]
+        assert set(Path("music").glob("*.mp3")) == set(map(music.file, music.tracks))
+        assert len({s["assetId"] for s in stage["sounds"]}) == len(music.tracks)
         assert not sensor["visible"] and not dispatch["visible"]
         cover = stage["costumes"][stage["currentCostume"]]
         assert cover["name"] == "Thumbnail"
@@ -102,6 +114,17 @@ def audit(label):
                     assert not any(
                         t in content for t in (b"eXIf", b"iTXt", b"tEXt", b"zTXt")
                     )
+                elif filename.endswith(".mp3"):
+                    assert target is stage and art["dataFormat"] == "mp3"
+                    assert content == music.file(art["name"]).read_bytes()
+                    assert art["rate"] == music.rate
+                    assert art["sampleCount"] == music.samples(len(content))
+                    # Frame-only audio. No artwork, encoder tags, file paths or
+                    # ID3v1/ID3v2 blocks at either end of a track.
+                    assert all(
+                        content[i : i + 4] == bytes.fromhex("fff384c4")
+                        for i in range(0, len(content), music.frame_size)
+                    )
                 else:
                     assert filename.endswith(".wav") and b"LIST" not in content
             blocks = target["blocks"]
@@ -114,6 +137,12 @@ def audit(label):
             ]
             assert len(definitions) == len(set(definitions))
             for b in blocks.values():
+                if b["opcode"] == "event_broadcast":
+                    kind, name, key = b["inputs"]["BROADCAST_INPUT"][1]
+                    assert kind == 11 and stage["broadcasts"][key] == name
+                if b["opcode"] == "event_whenbroadcastreceived":
+                    name, key = b["fields"]["BROADCAST_OPTION"]
+                    assert stage["broadcasts"][key] == name
                 if b["opcode"] == "procedures_call":
                     assert b["mutation"]["proccode"] in definitions
                 if b["fields"].get("VARIABLE", ["", ""])[1] == cloud_id:

@@ -39,7 +39,8 @@ def reset_motion():
     notice = -1
     previousTip = -1
     # 49..64 are the visible queue fractions. 65 moves only the region card.
-    for _ in range(65):
+    # 66 follows the current song in the playlist.
+    for _ in range(66):
         append(Motion, 0)
         append(Speeds, 0)
     Motion[1] = labels
@@ -281,7 +282,14 @@ def panel_motion():
     # Modal pages share a presentation spring. A second tap can reverse it
     # immediately. Paging within a sheet does not dismiss the backdrop.
     inPanel = 0
-    if (mode > 1 and mode < 8) or mode == 9 or mode == 15 or mode == 17 or mode == 18:
+    if (
+        (mode > 1 and mode < 8)
+        or mode == 9
+        or mode == 15
+        or mode == 17
+        or mode == 18
+        or (mode == 19 and musicFrom == 6)
+    ):
         inPanel = 1
         if not previous == mode:
             swapping = 0

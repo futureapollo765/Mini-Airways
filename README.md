@@ -1,6 +1,6 @@
 # Mini Airways
 
-Build a small island airline in Scratch 3. Draw your first route, keep the queues moving and decide which airport needs the next upgrade. This unofficial project takes inspiration from [Mini Airways](https://miniairways.co/play). The island charts, artwork, interface, sound and Scratch scripts are original.
+Build a small island airline in Scratch 3. Draw your first route, keep the queues moving and decide which airport needs the next upgrade. This unofficial project takes inspiration from [Mini Airways](https://miniairways.co/play). The island charts, artwork, interface, chime and Scratch scripts are original. [HoliznaCC0](music/README.md) provides the background music.
 
 **[Download Mini Airways.sb3](Mini%20Airways.sb3)** and open it with **File → Load from your computer** in the [Scratch editor](https://scratch.mit.edu/projects/editor/), or open the file in TurboWarp Desktop. Click the green flag, then **Start Game → New Game → Start network**. The game uses standard Scratch blocks and Pen. No build step is needed to play.
 
@@ -37,9 +37,19 @@ The [thumbnail](docs/thumbnail.png) appears once per fresh project load. The gre
 | Find an airport | Tap an edge dot to center that airport. **Locate** goes to the most urgent full terminal or the newest airport. |
 | Show the network | **Fit** or **F** restores the overview. **Reset** also resets the 3D camera. |
 | Inspect terrain | Choose **3D** or press **V**. Drag water in **Orbit** mode, or use **A / D** to rotate and **W / S** to tilt. |
-| Change preferences | Open **Settings** for labels, sound and **Reduce motion**. Turn it on to switch views and move to camera destinations instantly. **Guide → Events** explains disruptions and rewards. |
+| Change preferences | Open **Settings** for music, labels, sound effects and **Reduce motion**. Turn on **Reduce motion** to freeze the menu flights and switch regions, gauge levels and views instantly. **Guide → Events** explains disruptions and rewards. |
 
 Eight regions unlock with career deliveries. Use the fixed arrows to change the map preview. Each region can expand to 16 airports. A lightning badge means flights slow down. A crescent pauses departures. Fly a passenger directly from the pickup to the destination before a charter expires to earn a seat kit. **Daily run** uses the local date. **Same seed** restarts the previous run.
+
+## Music
+
+Open **Settings → Music** at home or **Menu → Music** during a run. The playlist plays six mellow instrumentals in shuffled order, about 15 minutes in total. All six play before the next shuffle, and the first track of a new shuffle always differs from the last one.
+
+- Tap a title to start a new shuffle with that song. **Next** skips ahead.
+- **Mute** silences the music while the playlist continues. **Sound effects** controls the chime independently.
+- The playlist plays offline. Loading an MA1 save leaves the song and music preference alone.
+
+[Track list, sources and Scratch credits](music/README.md) · [Preview the playlist](docs/music.png)
 
 ## World best
 
@@ -71,6 +81,7 @@ npm test
 - `network.py` contains the simulation, menus, motion and route controls. `terrain.py` prepares one set of contour paths and heights. `camera.py` projects the islands, airports and flight arcs together. `movement.py` handles the springs and interactive controls.
 - `thumbnail.py` draws the Stage backdrop. The build exports the identical PNG to `docs/thumbnail.png`. Every Pen frame starts with a full-stage background, so the cover stays hidden until a fresh load.
 - `art.py` draws the original artwork. `display.py` translates drawing operations to Pen lines and costume stamps. Sixteen transparent input targets remember quick airport presses. The separate clone renderer has been retired.
+- `music.py` defines the Stage playlist and shuffle. The six files in `music/` are ready for offline builds. `test-music.js` checks playback order, track selection, muting and navigation using simulated sound completions.
 - `codec.py` generates the MA1 encoder and decoder. `build.py` compiles a limited Python syntax into editable Scratch blocks, generates the chime and packages the assets.
 - `audit.py` checks the archive, asset hashes and sizes, block references, starting state and common privacy risks. `test.js` runs the packaged game in Scratch VM, including transfers, overload, replay, timing, navigation, the camera transition, terrain alignment, disabled upgrades, save integrity and a 40-route stress case.
 - `test-cloud.js` runs two independent players and passes scores through the Scratch cloud interface in memory. It checks both menus, ties, delayed updates and simultaneous records without contacting a public server.

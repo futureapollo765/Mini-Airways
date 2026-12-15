@@ -1,6 +1,7 @@
 """Original archipelago charts and instrument artwork. Coordinates in stage units."""
 
 import random, math
+import music
 from codec import alphabet
 
 images = {}
@@ -420,10 +421,12 @@ for n, title, sub in [
         s += row(-104, ["Back"]) + button(120, -104, 111, "Events ›", gold)
     elif n == "options":
         s += (
-            txt(0, 35, "PASSENGERS DELIVERED", 11, mint)
+            rect(144, 102, 70, 26, ink, 9)
+            + txt(144, 102, "Music  ›", 11, mint)
+            + txt(0, 35, "PASSENGERS DELIVERED", 11, mint)
             + button(-107, 4, 126, "Save Game", gold)
             + row(-90, ["Resume", "Main menu"], primary=0)
-            + row(-39, ["Labels", "Sound", "Routes"])
+            + row(-39, ["Labels", "Effects", "Routes"])
         )
     else:
         s += (
@@ -610,11 +613,46 @@ for j, t in enumerate(["Start Game", "Settings", "About"]):
     face += path("M83 -4L87 0 83 4", col if j == 0 else dim, 1.6)
     save("action" + str(j), 220, 44, face)
 save("backHome", 64, 22, rect(0, 0, 64, 22, panel, 7) + txt(0, 0, "‹  Home", 11, mint))
-s = modal("Settings", "Set your map, sound and motion preferences.")
+s = (
+    modal("Settings", "")
+    + rect(0, 70, 312, 32, ink, 9)
+    + txt(-135, 70, "Music", 12, white, "start")
+    + path("M131 -74 L135 -70 131 -66", mint, 1.6)
+)
+for j, title in enumerate(("Muted", *music.tracks)):
+    save(
+        "song" + str(j),
+        200,
+        22,
+        txt(95, 0, title, 11, mint if j else dim, "end", weight=400),
+    )
 for j, t in enumerate(["Airport labels", "Sound effects", "Reduce motion"]):
     y = 31 - j * 42
     s += rect(0, y, 312, 34, ink, 9) + txt(-135, y, t, 12, white, "start")
 save("settings", 480, 360, s + row(-104, ["Back"]))
+save(
+    "music",
+    394,
+    274,
+    modal("Music", "HoliznaCC0   •   6 tracks on shuffle")
+    + rect(0, -7, 312, 138, ink, 12)
+    + button(0, -104, 111, "Back")
+    + button(120, -104, 111, "Next  ›", gold),
+)
+playlist = ""
+for j, title in enumerate(music.tracks):
+    y = 48 - j * 22
+    playlist += txt(-116, y, title, 12, white, "start")
+    playlist += txt(134, y, music.duration(title), 11, dim, "end", weight=400)
+save("titles", 312, 158, playlist)
+for j, label in enumerate(("Mute", "Unmute")):
+    save("mute" + str(j), 114, 34, button(0, 0, 111, label, gold))
+    symbol = path(
+        "M-139 -1V4 M-135 -5V4 M-131 -3V4" if not j else "M-139 0H-131",
+        mint if not j else dim,
+        2.2,
+    )
+    save("playing" + str(j), 304, 22, rect(0, 0, 304, 22, "#214458", 8) + symbol)
 for j in range(2):
     save(
         "switch" + str(j),
