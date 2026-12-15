@@ -35,10 +35,10 @@ def reset_motion():
     swapping = 0
     clear(Motion)
     clear(Speeds)
-    # 43..45 home actions, 46 message change, 47 notification row.
+    # 43..45 home actions, 46 message change, 47 notification row, 48 record.
     notice = -1
     previousTip = -1
-    for _ in range(47):
+    for _ in range(48):
         append(Motion, 0)
         append(Speeds, 0)
     Motion[1] = labels

@@ -1,4 +1,4 @@
-"""Check the offline Pen project, its asset references and publication metadata."""
+"""Check the Pen project, its single score variable and publication metadata."""
 
 import hashlib
 from terrain import terrain_lists
@@ -71,8 +71,16 @@ def audit(label):
         expected = {"project.json"}
         ids = set()
         largest = 0
+        cloud_id = "VworldPax"
+        cloud_name = "☁ World best PAX"
+        assert stage["variables"][cloud_id] == [cloud_name, 0, True]
+        writes = []
         for target in p["targets"]:
-            assert all(len(v) == 2 and v[1] == 0 for v in target["variables"].values())
+            for key, var in target["variables"].items():
+                if key == cloud_id:
+                    assert target is stage
+                else:
+                    assert len(var) == 2 and var[1] == 0 and not var[0].startswith("☁")
             assert all(
                 not v[1]
                 or k in ("LChartX", "LChartY", "LUnlock", "LAlphabet")
@@ -108,6 +116,10 @@ def audit(label):
             for b in blocks.values():
                 if b["opcode"] == "procedures_call":
                     assert b["mutation"]["proccode"] in definitions
+                if b["fields"].get("VARIABLE", ["", ""])[1] == cloud_id:
+                    assert b["fields"]["VARIABLE"][0] == cloud_name
+                    assert target is dispatch and b["opcode"] == "data_setvariableto"
+                    writes.append(b["inputs"]["VALUE"][1])
             roots = [k for k, v in blocks.items() if v["topLevel"]]
             seen = set()
 
@@ -139,6 +151,8 @@ def audit(label):
             for k in roots:
                 visit(k, None)
             assert len(seen) == len(blocks)
+        # Only a numeric high score may leave the project, never a save code.
+        assert writes == [[12, "earnedBest", "VearnedBest"]]
         assert expected == set(z.namelist()) and len(expected) == len(z.namelist())
         print(
             label,

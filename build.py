@@ -186,6 +186,12 @@ def block(op, parent, fields=None, shadow=False, mutation=None):
 
 def field(n, ls=False):
     id = ("L" if ls else "V") + n
+    # Use the same Stage id and Scratch cloud prefix for the variable,
+    # set block and every inlined reporter. Only the score is shared.
+    if not ls and n == "worldPax":
+        label = "☁ World best PAX"
+        stage["variables"].setdefault(id, [label, 0, True])
+        return {"VARIABLE": [label, id]}
     (sprite["lists"] if ls else sprite["variables"]).setdefault(
         id, [n, [] if ls else 0]
     )

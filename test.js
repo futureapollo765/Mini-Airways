@@ -7,7 +7,8 @@ async function run() {
   if (process.env.TURBOWARP_VM)
     vm.setCompilerOptions({ enabled: process.env.TW_COMPILE !== "0" });
   vm.attachStorage(new (require("scratch-storage").ScratchStorage)());
-  await vm.loadProject(fs.readFileSync(process.argv[2] || "Mini Airways.sb3"));
+  const project = fs.readFileSync(process.argv[2] || "Mini Airways.sb3");
+  await vm.loadProject(project);
 
   const dispatch = rt.targets.find((t) => t.getName() === "Dispatch");
   assert(dispatch);
@@ -116,7 +117,15 @@ async function run() {
   vm.greenFlag();
   for (let warm = 0; warm < 10 && !frameChoices.length; warm++) tick();
   assert.equal(frameChoices[0][0], "base");
-  for (const expected of ["home", "brand", "action0", "action1", "action2"])
+  for (const expected of [
+    "home",
+    "brand",
+    "action0",
+    "action1",
+    "action2",
+    "records",
+    "noRecord",
+  ])
     assert(
       frameChoices.some(([name]) => name === expected),
       "first frame missing " + expected,
@@ -591,6 +600,7 @@ async function run() {
   eq(v.Next[2], 2);
   click(155, 160);
   until(() => v.score == 13);
+  eq(v.runPax, 13, "a transfer must earn credit only on final delivery");
   eq(v.deliveredVia, 7);
   eq(sum(v.Waiting) + sum(v.Load), 0);
   network();
@@ -1122,6 +1132,7 @@ async function run() {
       "utf8",
     )
     .trim();
+  const previousRecord = v.worldPax;
   await load(example);
   mode(1);
   eq(v.paused, 1);
@@ -1129,6 +1140,9 @@ async function run() {
   eq(v.ports, 16);
   eq(network(), 19);
   eq(v.score, 4006);
+  eq(v.runPax, 0);
+  eq(v.earnedBest, 0);
+  eq(v.worldPax, previousRecord, "example save must not submit 4006");
   eq(v.week, 8);
   eq(v.day, 7);
   eq(v.Seats[0], 48);
@@ -1142,6 +1156,8 @@ async function run() {
   mode(1);
   eq(v.halls, 1);
   until(() => v.score > 4006);
+  eq(v.runPax, v.score - 4006, "only new deliveries count toward a record");
+  eq(v.earnedBest, v.runPax);
   eq(v.generated, sum(v.Waiting) + sum(v.Load) + Number(v.score));
   console.log("OK example export, restored network and week nine");
   vm.greenFlag();
@@ -1158,7 +1174,9 @@ async function run() {
   );
   assert.equal(restored.runtime.targets.length, 3);
   checkPreview(restored.runtime);
+  assert(restored.runtime.getTargetForStage().variables.VworldPax.isCloud);
   console.log("OK VM save and reload");
+  await require("./test-cloud")(VM, project);
 }
 run()
   .then(() => process.exit(0))

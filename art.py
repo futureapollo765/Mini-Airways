@@ -441,9 +441,31 @@ for j, text in enumerate(
     s += txt(0, 43 - j * 22, text, 11)
 s += button(-120, -104, 111, "‹ Controls", gold) + row(-104, ["Back"])
 save("events", 480, 360, s)
-s = modal("Logbook", "Session records   /   Best passenger totals")
+# These labels are shared by Home and Logbook. Their numbers are stamped
+# separately so updates never need a variable monitor on the Stage.
+cup = (
+    path("M-5 -6H5V-2A5 5 0 0 1 -5 -2Z M0 3V6 M-3 6H3", gold, 1.5)
+    + path("M-5 -4H-8Q-8 1 -4 1 M5 -4H8Q8 1 4 1", gold, 1.4)
+)
+pilot = ring(0, 3.5, 3, mint, "none", 1.5) + path(
+    "M-6 6C-6 -0.5 6 -0.5 6 6Z", mint, 1.5
+)
+save(
+    "records",
+    220,
+    42,
+    f'<g transform="translate(-88 -9)">{cup}</g>'
+    + txt(-45, 9, "World best", 11, gold)
+    + rect(0, 0, 1, 29, "#345066")
+    + f'<g transform="translate(24 -9)">{pilot}</g>'
+    + txt(64, 9, "Your best", 11, mint),
+)
+save("paxUnit", 28, 16, txt(0, 0, "PAX", 10, dim))
+save("localUnit", 28, 16, txt(0, 0, "local", 10, dim))
+save("noRecord", 20, 16, txt(0, 0, "—", 13, dim))
+s = modal("Logbook", "")
 for i in range(3):
-    s += txt(i * 110 - 110, 45, ["1st", "2nd", "3rd"][i], 11, gold)
+    s += txt(i * 110 - 110, 25, ["1st", "2nd", "3rd"][i], 11, dim)
 for i, t in enumerate(
     [
         "First route",
@@ -455,7 +477,7 @@ for i, t in enumerate(
     ]
 ):
     x = i % 3 * 118 - 118
-    y = -12 - i // 3 * 34
+    y = -23 - i // 3 * 32
     s += txt(x, y, t, 10, dim) + ring(x, y - 13, 4, dim)
 save("book", 480, 360, s + row(-104, ["Back"]))
 save("badge", 12, 12, ring(0, 0, 5, mint, mint))

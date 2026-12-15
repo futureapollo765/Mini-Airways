@@ -1,12 +1,12 @@
 # Mini Airways
 
-Build a small island airline in Scratch 3. Draw your first route, keep the queues moving and decide which airport needs the next upgrade. This unofficial, offline project takes inspiration from [Mini Airways](https://miniairways.co/play). The island charts, artwork, interface, sound and Scratch scripts are original.
+Build a small island airline in Scratch 3. Draw your first route, keep the queues moving and decide which airport needs the next upgrade. This unofficial project takes inspiration from [Mini Airways](https://miniairways.co/play). The island charts, artwork, interface, sound and Scratch scripts are original.
 
 **[Download Mini Airways.sb3](Mini%20Airways.sb3)** and open it with **File → Load from your computer** in the [Scratch editor](https://scratch.mit.edu/projects/editor/), or open the file in TurboWarp Desktop. Click the green flag, then **Start Game → New Game → Start network**. The game uses standard Scratch blocks and Pen. No build step is needed to play.
 
 | Before the green flag | Home |
 | --- | --- |
-| ![Mini Airways project thumbnail with a jet over the islands](docs/thumbnail.png) | ![Home screen with Start Game, Settings and About](docs/home.png) |
+| ![Mini Airways project thumbnail with a jet over the islands](docs/thumbnail.png) | ![Home with the three menu buttons, World best and Your best](docs/home.png) |
 
 The [thumbnail](docs/thumbnail.png) appears once per fresh project load. The green flag goes straight to the home menu. Stopping the game leaves the last frame visible. Restarting, returning home and loading a save all skip the cover.
 
@@ -39,14 +39,22 @@ The [thumbnail](docs/thumbnail.png) appears once per fresh project load. The gre
 | Inspect terrain | Choose **3D** or press **V**. Drag water in **Orbit** mode, or use **A / D** to rotate and **W / S** to tilt. |
 | Change preferences | Open **Settings** for labels, sound and **Reduce motion**. Turn it on to switch views and move to camera destinations instantly. **Guide → Events** explains disruptions and rewards. |
 
-Eight regions unlock with career deliveries. Each can expand to 16 airports. A lightning badge means flights slow down. A crescent pauses departures. Fly a passenger directly from the pickup to the destination before a charter expires to earn a seat kit. **Daily run** uses the local date. **Same seed** restarts the previous run. The logbook tracks local records and six milestones.
+Eight regions unlock with career deliveries. Each can expand to 16 airports. A lightning badge means flights slow down. A crescent pauses departures. Fly a passenger directly from the pickup to the destination before a charter expires to earn a seat kit. **Daily run** uses the local date. **Same seed** restarts the previous run.
+
+## World best
+
+Home and **Start Game → New Game → Logbook** show the most passengers delivered in one continuous run. A passenger counts once, on arrival at their final destination. If you load a save, the world record counts only deliveries you make after loading. **Your best** keeps the full passenger total from your session or save. The Logbook also shows your top three completed runs and six milestones.
+
+The game works offline. A dash means no world score is available yet. **Local** marks a record set in this copy. Scratch updates the value locally even when the server is unavailable, so this label makes no claim that a score synced. To compete together, play the same shared project on Scratch with cloud access. [TurboWarp uses its own cloud service](https://docs.turbowarp.org/cloud-variables).
+
+The only cloud variable is `☁ World best PAX`. The game sends a whole passenger count when you beat the record. It never reads usernames or sends save codes. [Scratch's public cloud log](https://scratch.mit.edu/discuss/topic/3110/) can associate updates with your Scratch username. The game checks for a higher score before writing and retries once if a lower score arrives late. Scratch cloud scores are community records and can be changed by other clients.
 
 ## Save and resume
 
 - Choose **Menu → Save Game**. In the editor, right-click the **SaveCode** list and select **Export**. The visible row can be shortened with an ellipsis. The exported text contains the whole code.
 - Without list export, choose **Read code** and join the pages in order. Keep the `MA1-` prefix. Spaces and line breaks are optional.
 - Choose **Start Game → Load Game**, paste the complete code and press Enter. A valid network opens paused. Submit an empty answer to cancel. Damaged codes are checked before the running game is replaced.
-- Save before leaving a network or pressing the green flag. The flag starts a fresh session. Loading a code replaces the session's career, logbook, settings, network and camera. The camera position and angles are rounded. Nothing is uploaded by the game.
+- Save before leaving a network or pressing the green flag. The flag starts a fresh session. Loading a code replaces the session's career, logbook, settings, network and camera. The camera position and angles are rounded. The world record stays separate from save codes.
 
 **[Try the week-eight save](docs/week-8.txt)** to explore a full map. Copy its text into **Load Game**. It opens in 3D with 16 airports, 19 aircraft and 4,006 delivered passengers. Time is paused just before the next weekly supply. Check BAY and OAK before pressing Play.
 
@@ -65,5 +73,6 @@ npm test
 - `art.py` draws the original artwork. `display.py` translates drawing operations to Pen lines and costume stamps. Sixteen transparent input targets remember quick airport presses. The separate clone renderer has been retired.
 - `codec.py` generates the MA1 encoder and decoder. `build.py` compiles a limited Python syntax into editable Scratch blocks, generates the chime and packages the assets.
 - `audit.py` checks the archive, asset hashes and sizes, block references, starting state and common privacy risks. `test.js` runs the packaged game in Scratch VM, including transfers, overload, replay, timing, navigation, the camera transition, terrain alignment, disabled upgrades, save integrity and a 40-route stress case.
+- `test-cloud.js` runs two independent players and passes scores through the Scratch cloud interface in memory. It checks both menus, ties, delayed updates and simultaneous records without contacting a public server.
 
-To run the same checks against a local TurboWarp VM checkout, set `TURBOWARP_VM` to its module path. Set `TW_COMPILE=0` to also test the interpreter. No TurboWarp-only extension, cloud variable, online account or leaderboard is used. For publication, distribute the clean build produced by the generator so no play session or pasted code is included.
+To run the same checks against a local TurboWarp VM checkout, set `TURBOWARP_VM` to its module path. Set `TW_COMPILE=0` to also test the interpreter. For publication, use the clean build from the generator so it starts with an empty record and contains no play session or pasted code.

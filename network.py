@@ -18,6 +18,11 @@ def start():
     pulse = 0
     career = 0
     best = 0
+    # Never initialize the cloud variable from a green flag or an MA1 code.
+    # Retain the largest value seen and its origin across restarts.
+    earnedBest = 0
+    retryRecord = 0
+    lastSubmission = clock - 8
     High = 0
     second = 0
     third = 0
@@ -106,6 +111,7 @@ def frame():
     tap = 0
     if mode == 1 and paused == 0 and reroute == 0:
         advance_time()
+    world_record()
     if mode == 1:
         camera()
     else:
@@ -211,6 +217,8 @@ def begin():
     storm = 0
     curfew = 0
     score = 0
+    # begin() also runs before restore. Only new final arrivals count.
+    runPax = 0
     speed = 1
     opening = 0
     pulse = 0
@@ -632,6 +640,9 @@ def land():
                 if deliveredVia > 0:
                     Badges[2] = 1
                 score += Cargo[c]
+                runPax += Cargo[c]
+                if runPax > earnedBest:
+                    earnedBest = runPax
                 if score > 999:
                     Badges[4] = 1
                 career += Cargo[c]
@@ -813,15 +824,15 @@ def simulate():
                 mode = 7
 
 
-def number():
-    # Right-aligned decimal stamps.
+def measure_number():
+    # Keep alignment and stamp count in sync for one to seven digits.
     value = round(value)
-    places = 1
-    divisor = 10
-    for _ in range(6):
-        if not value < divisor:
-            places += 1
-        divisor = divisor * 10
+    places = length(value)
+    if places > 7:
+        places = 7
+
+
+def stamp_number():
     for _ in range(places):
         goto(px, py)
         wear(join("d", value % 10))
@@ -830,18 +841,15 @@ def number():
         px += -8 * scale / 100
 
 
+def number():
+    measure_number()
+    stamp_number()
+
+
 def centered_number():
-    if value > 9:
-        px += 4 * scale / 100
-    if value > 99:
-        px += 4 * scale / 100
-    if value > 999:
-        px += 4 * scale / 100
-    if value > 9999:
-        px += 4 * scale / 100
-    if value > 99999:
-        px += 4 * scale / 100
-    number()
+    measure_number()
+    px += 4 * (places - 1) * scale / 100
+    stamp_number()
 
 
 def draw():
@@ -1451,6 +1459,36 @@ def directory():
             index += 1
 
 
+def world_record():
+    # A cloud update may arrive on any screen, including after the flag.
+    # The seven-digit display accepts whole passenger counts only.
+    if worldPax > worldRecord and worldPax < 10000000 and worldPax == floor(worldPax):
+        worldRecord = floor(worldPax)
+        recordHere = 0
+        retryRecord = 0
+        Motion[48] = 1
+        still = 0
+    # Coalesce landings. After pausing or finishing, flush the last gain.
+    # If two players set a record concurrently, only the player who earned
+    # the higher score retries it, once. Spectators never write anything.
+    if earnedBest > worldRecord or (
+        retryRecord == 1 and earnedBest == worldRecord and worldPax < worldRecord
+    ):
+        if clock - lastSubmission > 10 or (
+            (mode == 6 or mode == 7 or mode == 10) and clock - lastSubmission > 1
+        ):
+            if earnedBest > worldPax and earnedBest < 10000000:
+                retryRecord = 0
+                if earnedBest > worldRecord:
+                    retryRecord = 1
+                worldPax = earnedBest
+                worldRecord = earnedBest
+                recordHere = 1
+                lastSubmission = clock
+                Motion[48] = 1
+                still = 0
+
+
 def record():
     if score > High:
         third = second
@@ -1468,20 +1506,22 @@ def record():
 def logbook():
     wear("book")
     stamp()
-    py = 24
-    px = -99
+    recordY = 64
+    show_records()
+    py = 7
+    px = -110
     value = High
-    number()
-    px = 11
+    centered_number()
+    px = 0
     value = second
-    number()
-    px = 121
+    centered_number()
+    px = 110
     value = third
-    number()
+    centered_number()
     i = 0
     for _ in range(6):
         if Badges[i + 1] == 1:
-            goto(i % 3 * 118 - 118, -25 - floor(i / 3) * 34)
+            goto(i % 3 * 118 - 118, -36 - floor(i / 3) * 32)
             wear("badge")
             stamp()
         i += 1
@@ -1588,3 +1628,44 @@ def home():
         stamp()
         btn += 1
     scale = 100
+    recordY = -143
+    show_records()
+
+
+def show_records():
+    goto(0, recordY)
+    wear("records")
+    stamp()
+    py = recordY - 10
+    px = -55
+    if worldRecord > 0:
+        channel = 48
+        springGoal = 0
+        animate()
+        scale = 100 + 6 * springPos
+        value = worldRecord
+        # Scratch changes the local value even without a cloud connection.
+        # Distinguish this copy's submission from a received record.
+        if recordHere == 1:
+            wear("localUnit")
+        else:
+            wear("paxUnit")
+        record_value()
+        scale = 100
+    else:
+        goto(px, py)
+        wear("noRecord")
+        stamp()
+    px = 55
+    value = best
+    wear("paxUnit")
+    record_value()
+
+
+def record_value():
+    # Center the digit run and the unit as a pair at the current scale.
+    measure_number()
+    px += (4 * places - 17) * scale / 100
+    goto(px + 20 * scale / 100, py)
+    stamp()
+    stamp_number()
