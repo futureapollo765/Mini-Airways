@@ -209,6 +209,16 @@ async function run() {
   };
   const settle = () => until(() => +v.travel === 0 && +v.tilt === +v.view, 32);
   mode(10);
+  click(0, 3);
+  click(0, -56);
+  mode(21);
+  assert.deepEqual(v.AutoCodes, ["", "", ""]);
+  click(60, -104);
+  mode(21);
+  click(-60, -104);
+  mode(13);
+  click(0, -104);
+  mode(10);
   const departure = +v.flyby;
   quickTap(0, -91);
   mode(12);
@@ -1269,6 +1279,19 @@ async function run() {
   eq(v.earnedBest, v.runPax);
   eq(v.generated, sum(v.Waiting) + sum(v.Load) + Number(v.score));
   console.log("OK example export, restored network and week nine");
+  require("./test-checkpoints")({
+    vm,
+    v,
+    reset,
+    link,
+    network,
+    click,
+    step,
+    until,
+    hasArt,
+    eq,
+    mode,
+  });
   vm.greenFlag();
   step(12);
   eq(rt.targets.length, 19);

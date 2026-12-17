@@ -10,7 +10,7 @@ code = display.lower(
     a.parse(
         "\n".join(
             Path(module).read_text()
-            for module in ("network.py", "camera.py", "movement.py")
+            for module in ("network.py", "camera.py", "movement.py", "checkpoints.py")
         )
         + codec.source()
     )

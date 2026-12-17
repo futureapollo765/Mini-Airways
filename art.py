@@ -300,6 +300,12 @@ def modal(t, sub, w=394, h=274):
     )
 
 
+save(
+    "tip22", 310, 26, rect(0, 0, 310, 26, panel, 10)
+    + txt(0, 0, "Checkpoint restored   •   Press Play to continue", 11, mint),
+)
+
+
 def row(y, labels, primary=None, destructive=None):
     return "".join(
         button(
@@ -401,7 +407,7 @@ for n, title, sub in [
     (
         "options",
         "Network paused",
-        "Save your network before returning to the main menu.",
+        "Autosaves last this session. Export a code to keep your game.",
     ),
     ("lost", "Terminal overflow", "A full terminal went 20 seconds without relief."),
 ]:
@@ -421,7 +427,9 @@ for n, title, sub in [
         s += row(-104, ["Back"]) + button(120, -104, 111, "Events ›", gold)
     elif n == "options":
         s += (
-            rect(144, 102, 70, 26, ink, 9)
+            rect(-143, 102, 84, 26, ink, 9)
+            + txt(-143, 102, "Autosaves  ›", 11, mint)
+            + rect(144, 102, 70, 26, ink, 9)
             + txt(144, 102, "Music  ›", 11, mint)
             + txt(0, 35, "PASSENGERS DELIVERED", 11, mint)
             + button(-107, 4, 126, "Save Game", gold)
@@ -430,12 +438,14 @@ for n, title, sub in [
         )
     else:
         s += (
-            txt(-112, 40, "Delivered", 11, dim)
-            + txt(0, 40, "Transfers", 11, dim)
-            + txt(112, 40, "Days", 11, dim)
-            + txt(-95, -24, "Overflow at", 11, dim)
-            + txt(58, -24, "Charters", 11, dim)
-            + row(-90, ["Same seed", "Main menu"], primary=0)
+            txt(-112, 46, "Delivered", 11, dim)
+            + txt(0, 46, "Transfers", 11, dim)
+            + txt(112, 46, "Days", 11, dim)
+            + txt(-95, -9, "Overflow at", 11, dim)
+            + txt(58, -9, "Charters", 11, dim)
+            + button(-61, -48, 202, "Resume checkpoint")
+            + button(108, -48, 106, "Autosaves", gold)
+            + row(-90, ["Play again", "Main menu"])
         )
     save(n, 480, 360, s)
 
@@ -680,11 +690,33 @@ save(
     "choose",
     480,
     360,
-    modal("Start Game", "Create a network or continue from a save code.")
-    + button(0, 27, 212, "New Game")
-    + button(0, -26, 212, "Load Game", gold)
+    modal("Start Game", "Start fresh or continue an existing network.")
+    + button(0, 30, 212, "New Game")
+    + button(0, -14, 212, "Load Game", gold)
+    + button(0, -56, 212, "Autosaves", gold)
     + row(-104, ["Back"]),
 )
+for name, sub in [
+    ("autosaves", "This session   •   Newest first. Select a slot to resume paused."),
+    ("autoError", "Unable to read this checkpoint. Try another slot."),
+]:
+    save(
+        name, 480, 360,
+        modal("Autosaves", sub)
+        + "".join(rect(0, y, 348, 39, ink, 10) for y in [40, -4, -48]),
+    )
+save("autoFocus", 350, 41, rect(0, 0, 348, 39, mint, 10) + rect(0, 0, 345, 36, "#194051", 9))
+for i, region in enumerate(regions, 1):
+    save(
+        "autoRow" + str(i), 348, 38,
+        txt(-158, 0, region, 12, white, "start")
+        + txt(-47, 0, "WK", 9, dim) + txt(20, 0, "DAY", 9, dim)
+        + txt(79, 0, "PAX", 9, dim),
+    )
+save("emptySlot", 348, 38, txt(0, 0, "Empty slot", 12, dim))
+save("autoBack", 112, 32, button(0, 0, 111, "Back", gold))
+save("autoLoad", 112, 32, button(0, 0, 111, "Resume"))
+save("autoDisabled", 112, 32, rect(0, 0, 111, 31, "#263749", 10) + txt(0, 0, "Resume", 12, "#74899d"))
 save(
     "load",
     480,

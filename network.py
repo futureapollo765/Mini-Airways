@@ -5,6 +5,7 @@ def start():
     lift()
     conceal(SaveCode)
     clear(SaveCode)
+    start_checkpoints()
     token = ""
     reduced = 0
     previous = -1
@@ -51,6 +52,8 @@ def start():
                 mode = 13
             else:
                 decode()
+                if valid == 1:
+                    checkpoint()
 
 
 def on_read_code():
@@ -126,6 +129,8 @@ def frame():
     world_record()
     if mode == 1:
         camera()
+        if paused == 0 and not elapsed < nextAuto:
+            try_checkpoint()
     else:
         driftX = 0
         driftY = 0
@@ -139,6 +144,11 @@ def frame():
         hide()
     else:
         draw()
+
+
+def new_game():
+    begin()
+    checkpoint()
 
 
 def begin():
@@ -278,12 +288,14 @@ def release():
         if abs(my + 91) < 20:
             mode = 12
     if screen == 13:
-        if abs(mx) < 106 and abs(my - 27) < 21:
+        if abs(mx) < 106 and abs(my - 30) < 18:
             mode = 0
-        if abs(mx) < 106 and abs(my + 26) < 21:
+        if abs(mx) < 106 and abs(my + 14) < 18:
             mode = 14
             answerReady = 0
             broadcast("Read code")
+        if abs(mx) < 106 and abs(my + 56) < 18:
+            open_checkpoints()
         if abs(mx) < 58 and abs(my + 104) < 17:
             mode = 10
     if screen == 15 and abs(mx) < 58 and abs(my + 104) < 17:
@@ -308,6 +320,17 @@ def release():
         mode = 13
     if screen == 6 and abs(mx + 107) < 65 and abs(my - 4) < 15:
         save_game()
+    if screen == 6 and abs(mx + 143) < 43 and abs(my - 102) < 14:
+        open_checkpoints()
+    if screen == 7 and abs(my + 48) < 17:
+        if abs(mx + 61) < 101:
+            autoSlot = 1
+            autoFrom = 7
+            resume_checkpoint()
+        if abs(mx - 108) < 54:
+            open_checkpoints()
+    if screen == 21:
+        checkpoint_input()
     if (screen == 11 and abs(mx) < 156 and abs(my - 70) < 16) or (
         screen == 6 and abs(mx - 144) < 35 and abs(my - 102) < 13
     ):
@@ -367,11 +390,11 @@ def release():
             if abs(mx - 95) < 59:
                 daily = 1
                 region = floor(today) % 8 + 1
-                begin()
+                new_game()
             if abs(mx + 69) < 83:
                 if not career < Unlock[region]:
                     daily = 0
-                    begin()
+                    new_game()
                 else:
                     message = 8
                     messageTime = 3
@@ -462,13 +485,15 @@ def release():
     if (screen == 6 or screen == 7) and abs(my + 90) < 17:
         if abs(mx - 60) < 57:
             if screen == 6:
+                # A player can edit the entire network without unpausing.
+                try_checkpoint()
                 record()
             mode = 10
             messageTime = 0
         if abs(mx + 60) < 57:
             if screen == 7:
                 replay = 1
-                begin()
+                new_game()
             else:
                 mode = 1
 
@@ -965,6 +990,8 @@ def region_card():
 
 
 def draw_page():
+    if page == 21:
+        checkpoint_page()
     if page == 10:
         home()
     if page == 11:
@@ -1058,7 +1085,7 @@ def draw_page():
             wear("lost")
         stamp()
         if page == 7:
-            py = 16
+            py = 24
             px = -98
             value = score
             number()
@@ -1068,10 +1095,10 @@ def draw_page():
             px = 119
             value = (week - 1) * 7 + day
             number()
-            goto(-36, -24)
+            goto(-36, -9)
             wear(join("code", danger))
             stamp()
-            py = -24
+            py = -9
             px = 106
             value = charters
             number()
@@ -1158,7 +1185,7 @@ def draw_marker():
     if i == storm:
         wear("storm")
         stamp()
-    channel = 25 + i
+    channel = 72 + i
     springGoal = 0
     if i == chosen or (
         toolHit == 0 and moving == 0 and abs(mx - X[i]) < 20 and abs(my - Y[i]) < 20

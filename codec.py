@@ -44,7 +44,7 @@ def checks():
 
 
 def source():
-    write = ["def save_game():", "    clear(Packed)"]
+    write = ["def capture_game():", "    clear(Packed)"]
     read = [
         "def restore_game():",
         "    region = Packed[1]",
@@ -126,10 +126,13 @@ def encode():
     flush_zeros()
     word = checksum
     emit_word()
+    clear(Packed)
+
+def save_game():
+    capture_game()
     clear(SaveCode)
     append(SaveCode,token)
     reveal(SaveCode)
-    clear(Packed)
     mode = 15
 
 def flush_zeros():

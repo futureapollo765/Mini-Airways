@@ -25,7 +25,7 @@ def reset_motion():
     # Normalized visual states, never simulation values or save fields.
     # 1..3 settings, 4..6 tools, 7..9 hints, 10 pan, 11..12 transport,
     # 13 compact markers, 14..22 HUD buttons, 23..25 action controls.
-    # 26..41 give each airport its own hover ring.
+    # 26..28 are the autosave selection and action buttons.
     hintTool = 0
     hintTime = 0
     # 42 presents the in-game sheet over the moving map.
@@ -40,7 +40,8 @@ def reset_motion():
     previousTip = -1
     # 49..64 are the visible queue fractions. 65 moves only the region card.
     # 66 follows the current song in the playlist.
-    for _ in range(66):
+    # 73..96 give each airport its own hover ring.
+    for _ in range(96):
         append(Motion, 0)
         append(Speeds, 0)
     Motion[1] = labels
@@ -289,6 +290,7 @@ def panel_motion():
         or mode == 17
         or mode == 18
         or (mode == 19 and musicFrom == 6)
+        or (mode == 21 and not autoFrom == 13)
     ):
         inPanel = 1
         if not previous == mode:

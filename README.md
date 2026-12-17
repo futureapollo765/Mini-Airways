@@ -39,7 +39,7 @@ The [thumbnail](docs/thumbnail.png) appears once per fresh project load. The gre
 | Inspect terrain | Choose **3D** or press **V**. Drag water in **Orbit** mode, or use **A / D** to rotate and **W / S** to tilt. |
 | Change preferences | Open **Settings** for music, labels, sound effects and **Reduce motion**. Turn on **Reduce motion** to freeze the menu flights and switch regions, gauge levels and views instantly. **Guide → Events** explains disruptions and rewards. |
 
-Eight regions unlock with career deliveries. Use the fixed arrows to change the map preview. Each region can expand to 16 airports. A lightning badge means flights slow down. A crescent pauses departures. Fly a passenger directly from the pickup to the destination before a charter expires to earn a seat kit. **Daily run** uses the local date. **Same seed** restarts the previous run.
+Eight regions unlock with career deliveries. Use the fixed arrows to change the map preview. Each region can expand to 16 airports. A lightning badge means flights slow down. A crescent pauses departures. Fly a passenger directly from the pickup to the destination before a charter expires to earn a seat kit. **Daily run** uses the local date. **Play again** restarts the previous run from day one with its original seed.
 
 ## Music
 
@@ -61,10 +61,22 @@ The only cloud variable is `☁ World best PAX`. The game sends a whole passenge
 
 ## Save and resume
 
+### Autosaves
+
+Choose **Start Game → Autosaves** or **Menu → Autosaves**. Select one of the three newest checkpoints by region, week, day and delivered passengers, then choose **Resume**. The network opens paused. Restoring an older slot moves it to the top and keeps the other two available.
+
+After an overflow, **Resume checkpoint** goes straight back to the latest checkpoint in that run. **Autosaves** lets you go back further. **Play again** starts over.
+
+The game saves when you start or load a network, every two game days and when you return to the main menu. If any terminal is over 90% full or an overflow alarm is running, the automatic timer tries again the following day. Returning to the menu also skips unsafe saves. The slots are shared across networks in this copy.
+
+**Export a code before closing or reloading the project.** Slots survive the green flag while the project stays open. They live in local Scratch lists, so saving an edited project file can also include those slots. The distributed SB3 starts empty. No checkpoint is sent to the cloud.
+
+### Portable save codes
+
 - Choose **Menu → Save Game**. In the editor, right-click the **SaveCode** list and select **Export**. The visible row can be shortened with an ellipsis. The exported text contains the whole code.
 - Without list export, choose **Read code** and join the pages in order. Keep the `MA1-` prefix. Spaces and line breaks are optional.
 - Choose **Start Game → Load Game**, paste the complete code and press Enter. A valid network opens paused. Submit an empty answer to cancel. Damaged codes are checked before the running game is replaced.
-- Save before leaving a network or pressing the green flag. The flag starts a fresh session. Loading a code replaces the session's career, logbook, settings, network and camera. The camera position and angles are rounded. The world record stays separate from save codes.
+- A checkpoint or code restores your career, logbook, settings, network and camera. Camera coordinates and angles are rounded. Rewinding also rewinds your eligible deliveries. Loading a code or pressing the green flag starts fresh record credit, so previous deliveries cannot be submitted again.
 
 **[Try the week-eight save](docs/week-8.txt)** to explore a full map. Copy its text into **Load Game**. It opens in 3D with 16 airports, 19 aircraft and 4,006 delivered passengers. Time is paused just before the next weekly supply. Check BAY and OAK before pressing Play.
 
@@ -82,7 +94,7 @@ npm test
 - `thumbnail.py` draws the Stage backdrop. The build exports the identical PNG to `docs/thumbnail.png`. Every Pen frame starts with a full-stage background, so the cover stays hidden until a fresh load.
 - `art.py` draws the original artwork. `display.py` translates drawing operations to Pen lines and costume stamps. Sixteen transparent input targets remember quick airport presses. The separate clone renderer has been retired.
 - `music.py` defines the Stage playlist and shuffle. The six files in `music/` are ready for offline builds. `test-music.js` checks playback order, track selection, muting and navigation using simulated sound completions.
-- `codec.py` generates the MA1 encoder and decoder. `build.py` compiles a limited Python syntax into editable Scratch blocks, generates the chime and packages the assets.
+- `codec.py` generates the MA1 encoder and decoder. `checkpoints.py` manages three local snapshots. `test-checkpoints.js` exercises safe saves, slot rotation, paused edits, invalid codes and recovery after overflow. `build.py` compiles a limited Python syntax into editable Scratch blocks, generates the chime and packages the assets.
 - `audit.py` checks the archive, asset hashes and sizes, block references, starting state and common privacy risks. `test.js` runs the packaged game in Scratch VM, including transfers, overload, replay, timing, navigation, the camera transition, terrain alignment, disabled upgrades, save integrity and a 40-route stress case.
 - `test-cloud.js` runs two independent players and passes scores through the Scratch cloud interface in memory. It checks both menus, ties, delayed updates and simultaneous records without contacting a public server.
 
