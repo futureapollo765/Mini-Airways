@@ -2,6 +2,8 @@
 
 import hashlib
 import music
+from art import layout, sector_costs, thresholds
+from codec import alphabet
 from terrain import terrain_lists
 import json
 import re
@@ -43,7 +45,13 @@ for path in Path("music").glob("*.md"):
 
 
 def audit(label):
-    geometry = {"L" + k: v for k, v in terrain_lists().items()}
+    defaults = {"L" + k: v for k, v in terrain_lists().items()}
+    defaults.update(
+        LUnlock=thresholds, LSectorCost=sector_costs, LAlphabet=list(alphabet)
+    )
+    for axis, key in enumerate(("LChartX", "LChartY")):
+        defaults[key] = [pt[axis] for i in range(len(thresholds)) for pt in layout(i)]
+        assert len(defaults[key]) == 8 * 24
     with zipfile.ZipFile(label) as z:
         assert z.testzip() is None
         raw = z.read("project.json")
@@ -78,7 +86,7 @@ def audit(label):
         preview = z.read(cover["md5ext"])
         assert preview == Path("docs/thumbnail.png").read_bytes()
         assert struct.unpack(">II", preview[16:24]) == (960, 720)
-        for key, values in geometry.items():
+        for key, values in defaults.items():
             assert dispatch["lists"][key][1] == values, key
         expected = {"project.json"}
         ids = set()
@@ -93,12 +101,7 @@ def audit(label):
                     assert target is stage
                 else:
                     assert len(var) == 2 and var[1] == 0 and not var[0].startswith("☁")
-            assert all(
-                not v[1]
-                or k in ("LChartX", "LChartY", "LUnlock", "LAlphabet")
-                or geometry.get(k) == v[1]
-                for k, v in target["lists"].items()
-            )
+            assert all(v[1] == defaults.get(k, []) for k, v in target["lists"].items())
             for art in target["costumes"] + target["sounds"]:
                 filename = art["md5ext"]
                 expected.add(filename)

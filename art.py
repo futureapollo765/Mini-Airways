@@ -86,6 +86,13 @@ def outline(rng, seed, x, y):
     return p
 
 
+def sector_outline(cell):
+    """A shared coastline for each tile icon and its playable terrain."""
+    shape = outline(random.Random(208 + cell), cell, cell * 3, 2)
+    extent = max(math.hypot(x, y) for x, y in shape)
+    return [(x * 79 / extent, y * 79 / extent) for x, y in shape]
+
+
 def chart(seed, points):
     rng = random.Random(seed)
     out = wash("sea", "#112b41", "#081626") + rect(0, 0, 480, 360, "url(#sea)")
@@ -123,6 +130,8 @@ regions = [
 ]
 thresholds = [0, 1200, 3000, 5000, 7500, 10500, 14000, 18000]
 codes = "BAY KAI SOL REE OAK FIN ARC LUZ WYN ELM CAP ISL SKY PEB GEM RIO".split()
+codes += "ICE AUR PIN FJO DAW DUN COR PLM".split()
+sector_costs = [50, 200, 500, 900, 1400, 2000, 2750, 3600]
 points = [
     (-95, 26),
     (83, -27),
@@ -147,9 +156,25 @@ outer = [
 ]
 
 
+def frontier(i):
+    # Keep the scheduled islands identical, even in older saved networks.
+    rng = random.Random(8749 + 13 * i)
+    sites = [
+        (-521, 313),
+        (6, 348),
+        (514, 323),
+        (-567, -28),
+        (568, 24),
+        (-506, -330),
+        (-18, -349),
+        (521, -310),
+    ]
+    return [(x + rng.randint(-14, 14), y + rng.randint(-12, 12)) for x, y in sites]
+
+
 def layout(i):
     if i == 0:
-        return points + outer
+        return points + outer + frontier(i)
     rng = random.Random(i * 513)
     anchors = [
         (-170, 65),
@@ -162,9 +187,11 @@ def layout(i):
         (176, -65),
     ]
     rng.shuffle(anchors)
-    return [
-        (x + rng.randint(-25, 25), y + rng.randint(-22, 18)) for x, y in anchors
-    ] + outer
+    return (
+        [(x + rng.randint(-25, 25), y + rng.randint(-22, 18)) for x, y in anchors]
+        + outer
+        + frontier(i)
+    )
 
 
 def region_map(i):
@@ -224,6 +251,13 @@ for i, c in enumerate(codes, 1):
 for i in range(10):
     save("d" + str(i), 9, 16, txt(0, 0, i, 12))
 for i, c in enumerate([mint, gold, red]):
+    save(
+        "pin" + str(i),
+        24,
+        20,
+        rect(0, 0, 20, 16, c, 8)
+        + rect(0, 0, 17.6, 13.6, ink if i != 2 else "#492d3b", 7),
+    )
     save(
         "compact" + str(i),
         34,
@@ -301,7 +335,10 @@ def modal(t, sub, w=394, h=274):
 
 
 save(
-    "tip22", 310, 26, rect(0, 0, 310, 26, panel, 10)
+    "tip22",
+    310,
+    26,
+    rect(0, 0, 310, 26, panel, 10)
     + txt(0, 0, "Checkpoint restored   •   Press Play to continue", 11, mint),
 )
 
@@ -424,7 +461,7 @@ for n, title, sub in [
             ]
         ):
             s += txt(0, 43 - i * 22, t, 11)
-        s += row(-104, ["Back"]) + button(120, -104, 111, "Events ›", gold)
+        s += row(-104, ["‹ Growth", "Back", "Events ›"])
     elif n == "options":
         s += (
             rect(-143, 102, 84, 26, ink, 9)
@@ -463,11 +500,26 @@ for j, text in enumerate(
     s += txt(0, 43 - j * 22, text, 11)
 s += button(-120, -104, 111, "‹ Controls", gold) + row(-104, ["Back"])
 save("events", 480, 360, s)
+s = modal(
+    "Sectors &amp; saves", "Press M or tap Sectors to pause and explore your map."
+)
+for j, text in enumerate(
+    [
+        "Deliver 50 passengers to open your first sector.",
+        "Choose a neighboring tile. Your PAX total stays intact.",
+        "Connect the new airport, then press Play to resume.",
+        "Every two days, a safe network gets a checkpoint.",
+        "Find three recent slots under Menu or Start Game.",
+        "Export a save code before closing the project.",
+    ]
+):
+    s += txt(0, 43 - j * 22, text, 11, mint if j == 0 or j == 3 else white)
+s += row(-104, ["Back"]) + button(120, -104, 111, "Controls ›", gold)
+save("growthGuide", 480, 360, s)
 # These labels are shared by Home and Logbook. Their numbers are stamped
 # separately so updates never need a variable monitor on the Stage.
-cup = (
-    path("M-5 -6H5V-2A5 5 0 0 1 -5 -2Z M0 3V6 M-3 6H3", gold, 1.5)
-    + path("M-5 -4H-8Q-8 1 -4 1 M5 -4H8Q8 1 4 1", gold, 1.4)
+cup = path("M-5 -6H5V-2A5 5 0 0 1 -5 -2Z M0 3V6 M-3 6H3", gold, 1.5) + path(
+    "M-5 -4H-8Q-8 1 -4 1 M5 -4H8Q8 1 4 1", gold, 1.4
 )
 pilot = ring(0, 3.5, 3, mint, "none", 1.5) + path(
     "M-6 6C-6 -0.5 6 -0.5 6 6Z", mint, 1.5
@@ -555,20 +607,17 @@ save(
     + txt(0, 4, "Drag between two airports to open a route.", 12, mint)
     + row(-104, ["Back"]),
 )
-for page in (0, 1):
-    save(
-        "directory" + str(page),
-        480,
-        360,
-        modal(
+for pages, prefix in [(2, "directory"), (3, "directoryLarge")]:
+    for page in range(pages):
+        sheet = modal(
             "Route index",
-            f"Page {page+1} of 2    /    Tap a service to manage its flights.",
-        )
-        + row(-104, ["Back"])
-        + button(
-            -120 if page else 120, -104, 111, "‹ Previous" if page else "Next ›", gold
-        ),
-    )
+            f"Page {page+1} of {pages}    /    Tap a service to manage its flights.",
+        ) + row(-104, ["Back"])
+        if page:
+            sheet += button(-120, -104, 111, "‹ Previous", gold)
+        if page < pages - 1:
+            sheet += button(120, -104, 111, "Next ›", gold)
+        save(prefix + str(page), 480, 360, sheet)
 for i in range(2):
     save(
         "chip" + str(i),
@@ -701,22 +750,128 @@ for name, sub in [
     ("autoError", "Unable to read this checkpoint. Try another slot."),
 ]:
     save(
-        name, 480, 360,
+        name,
+        480,
+        360,
         modal("Autosaves", sub)
         + "".join(rect(0, y, 348, 39, ink, 10) for y in [40, -4, -48]),
     )
-save("autoFocus", 350, 41, rect(0, 0, 348, 39, mint, 10) + rect(0, 0, 345, 36, "#194051", 9))
+save(
+    "autoFocus",
+    350,
+    41,
+    rect(0, 0, 348, 39, mint, 10) + rect(0, 0, 345, 36, "#194051", 9),
+)
 for i, region in enumerate(regions, 1):
     save(
-        "autoRow" + str(i), 348, 38,
-        txt(-158, 0, region, 12, white, "start")
-        + txt(-47, 0, "WK", 9, dim) + txt(20, 0, "DAY", 9, dim)
+        "autoRow" + str(i),
+        348,
+        38,
+        txt(-158, 6, region, 12, white, "start")
+        + txt(-140, -8, "airports", 10, dim, "start")
+        + txt(-47, 0, "WK", 9, dim)
+        + txt(20, 0, "DAY", 9, dim)
         + txt(79, 0, "PAX", 9, dim),
     )
 save("emptySlot", 348, 38, txt(0, 0, "Empty slot", 12, dim))
 save("autoBack", 112, 32, button(0, 0, 111, "Back", gold))
 save("autoLoad", 112, 32, button(0, 0, 111, "Resume"))
-save("autoDisabled", 112, 32, rect(0, 0, 111, 31, "#263749", 10) + txt(0, 0, "Resume", 12, "#74899d"))
+save(
+    "autoDisabled",
+    112,
+    32,
+    rect(0, 0, 111, 31, "#263749", 10) + txt(0, 0, "Resume", 12, "#74899d"),
+)
+
+# Each chart tile carries its own island silhouette. Status always has a
+# text label so the active gold and mint colors are not the only signal.
+save(
+    "sectors",
+    480,
+    360,
+    modal("Map sectors", "")
+    + txt(-157, 74, "PAX", 10, dim)
+    + txt(97, 74, "Open", 10, dim)
+    + txt(151, 74, "/ 8", 11, dim),
+)
+save("nextMilestone", 54, 18, txt(0, 0, "Next at", 10, dim))
+save("canExpand", 108, 18, txt(0, 0, "Expansion ready", 11, gold))
+save("complete", 108, 18, txt(0, 0, "All sectors open", 11, mint))
+names = ["Glacier", "Aurora", "Pine", "Fjord", "Home", "Dawn", "Dunes", "Coral", "Palm"]
+for cell, name in enumerate(names, 1):
+    silhouette = sector_outline(cell)
+    radius = max(math.hypot(x, y) for x, y in silhouette)
+    land = (
+        "M"
+        + " L".join(f"{x*15/radius:.2f} {y*15/radius:.2f}" for x, y in silhouette)
+        + " Z"
+    )
+    for state in range(4):
+        if cell == 5 and state != 3:
+            continue
+        tint = ["#819aac", dim, gold, mint][state]
+        bg = [ink, ink, "#343744", "#183f4b"][state]
+        fill = ["#1c3042", "#263e52", "#594a37", "#28635f"][state]
+        status = ["Locked", "Locked", "Available", "Open"][state]
+        if cell == 5:
+            status = "Main islands"
+        elif state == 3:
+            status = codes[15 + cell - (cell > 5)] + "   •   Open"
+        icon = (
+            '<g transform="translate(-34 0)">'
+            + path(land, tint, 0.9, fill)
+            + '<g transform="scale(.67)">'
+            + path(land, tint, 0.8)
+            + "</g>"
+            + ring(0, 0, 2.6, ink, tint, 1.2)
+            + "</g>"
+        )
+        save(
+            "tile" + str(10 * cell + state),
+            112,
+            38,
+            rect(0, 0, 111, 37, bg, 9)
+            + icon
+            + txt(-13, 6, name, 12, white if state >= 2 else dim, "start")
+            + txt(-13, -7, status, 9, tint, "start"),
+        )
+save(
+    "tileFocus",
+    116,
+    42,
+    '<rect x="-56" y="-19" width="112" height="38" rx="10" fill="none" stroke="#d5f8ff" stroke-width="1.6"/>',
+)
+for i, caption in enumerate(
+    [
+        "Open a sector beside this one first.",
+        "Deliver more passengers to open another sector.",
+        "Includes a plane, a route permit and a gate permit.",
+        "Locate this sector or fit the entire network.",
+    ]
+):
+    save(
+        "sectorHint" + str(i), 364, 19, txt(0, 0, caption, 11, gold if i == 2 else dim)
+    )
+save("fitAll", 112, 32, button(0, 0, 111, "Fit all", gold))
+save("focusSector", 112, 32, button(0, 0, 111, "Locate"))
+save("openSector", 112, 32, button(0, 0, 111, "Open sector"))
+save(
+    "lockedSector",
+    112,
+    32,
+    rect(0, 0, 111, 31, "#263749", 10) + txt(0, 0, "Locked", 12, "#859bae"),
+)
+for tip, text in [
+    (23, "Expansion ready   •   Choose a sector"),
+    (24, "Paused   •   Connect the new airport, then press Play"),
+]:
+    save(
+        "tip" + str(tip),
+        310,
+        26,
+        rect(0, 0, 310, 26, panel, 10)
+        + txt(0, 0, text, 11, gold if tip == 23 else mint),
+    )
 save(
     "load",
     480,
@@ -750,7 +905,7 @@ save(
     "invalid",
     480,
     360,
-    modal("Check your code", "Paste the complete MA1 code, including the prefix.")
+    modal("Check your code", "Paste the entire MA1 or MA2 code, including its prefix.")
     + txt(0, 5, "The code is incomplete or damaged.", 13, gold)
     + row(-104, ["Back"]),
 )
@@ -784,16 +939,21 @@ for name, title, w in [
     ("hud3", "II", 42),
     ("hud4", "3x", 42),
     ("hud5", "Menu", 45),
-    ("hud6", "−", 32),
-    ("hud7", "+", 32),
-    ("hud8", "Locate", 60),
-    ("hud9", "Guide", 60),
+    ("hud6", "−", 30),
+    ("hud7", "+", 30),
+    ("hud8", "Locate", 49),
+    ("hud9", "Guide", 47),
+    ("hud10", "Sectors", 55),
+    ("sectorsReady", "Sectors", 55),
     ("ortho", "2D", 36),
     ("paused", "Play", 42),
     ("fast", "3x", 42),
 ]:
     fill = panel
-    tone = mint if name in ("hud1", "hud6", "hud7", "hud8", "hud9") else white
+    tone = mint if name in ("hud1", "hud6", "hud7", "hud8", "hud9", "hud10") else white
+    if name == "sectorsReady":
+        fill = gold
+        tone = ink
     if name in ("ortho", "paused", "fast"):
         fill = gold if name == "fast" else mint
         tone = ink

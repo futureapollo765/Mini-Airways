@@ -10,7 +10,13 @@ code = display.lower(
     a.parse(
         "\n".join(
             Path(module).read_text()
-            for module in ("network.py", "camera.py", "movement.py", "checkpoints.py")
+            for module in (
+                "network.py",
+                "camera.py",
+                "movement.py",
+                "checkpoints.py",
+                "sectors.py",
+            )
         )
         + codec.source()
     )
@@ -564,9 +570,10 @@ def compile_stacks(code):
 
 
 compile_stacks(code)
-from art import layout, thresholds
+from art import layout, thresholds, sector_costs
 
 sprite["lists"]["LUnlock"][1] = thresholds
+sprite["lists"]["LSectorCost"][1] = sector_costs
 sprite["lists"]["LAlphabet"][1] = list(codec.alphabet)
 for axis, key in enumerate(["ChartX", "ChartY"]):
     sprite["lists"]["L" + key][1] = [
@@ -603,7 +610,7 @@ sensor["comments"] = {
         minimized=False,
         text=(
             "Mini Airways\n\nClick the green flag to start. Drag between airports to open a route. "
-            "Press V to change views or Space to pause.\n\n"
+            "Press V to tilt, M for sectors or Space to pause.\n\n"
             "This sprite catches quick taps. Choose Dispatch to edit the game, map and menus."
         ),
     )
@@ -611,7 +618,7 @@ sensor["comments"] = {
 targets = [stage, sensor, dispatch]
 for section, keys in [
     ("lists", ["LX", "LY", "LOnMap"]),
-    ("variables", ["Vmode", "Vports", "Vcaptured", "Vcompact"]),
+    ("variables", ["Vmode", "Vports", "Vcaptured", "Vcompact", "Voverview"]),
 ]:
     for key in keys:
         stage[section][key] = dispatch[section].pop(key)

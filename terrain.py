@@ -1,6 +1,6 @@
 """Bake shared island contours into world-space paths for Scratch Pen."""
 
-from art import outline
+from art import outline, sector_outline
 import random
 
 
@@ -33,11 +33,19 @@ def terrain_lists():
         rows["Runs"].append(spans)
         loop(points, z)
 
-    for seed in range(9, 15):
+    # Existing regions share six forms. Each new sector has a distinct
+    # coastline and peak, from high northern ridges to low southern reefs.
+    for seed in range(9, 23):
         rows["IslandStart"].append(len(rows["LandX"]))
-        raw = [(x, -y) for x, y in outline(random.Random(seed), seed, 0, 0)]
+        if seed < 15:
+            coast = outline(random.Random(seed), seed, 0, 0)
+            height = 16 + (seed * 11) % 15
+        else:
+            sector = seed - 15
+            coast = sector_outline([1, 2, 3, 4, 6, 7, 8, 9][sector])
+            height = [43, 39, 34, 32, 26, 17, 13, 19][sector]
+        raw = [(x, -y) for x, y in coast]
         peak = max(raw, key=lambda p: p[0] * p[0] + p[1] * p[1])
-        height = 16 + (seed * 11) % 15
         loop([(x * 1.105, y * 1.105) for x, y in raw[::3]], -3)
         surface(raw[::2], 0)
         for fraction, radius, offset, skip in [

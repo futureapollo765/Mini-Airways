@@ -34,12 +34,28 @@ The [thumbnail](docs/thumbnail.png) appears once per fresh project load. The gre
 | --- | --- |
 | Pause and plan | **Space** or the pause button. Use **3x** to toggle speed. |
 | Pan and zoom | Drag empty water in 2D or choose **Pan** in 3D. Arrow keys pan in both views. Use **− / +** or **Z / X** to zoom. |
-| Find an airport | Tap an edge dot to center that airport. **Locate** goes to the most urgent full terminal or the newest airport. |
+| Find an airport | Hover over an edge dot to see its code. Tap to center the airport, or use **Connect** and choose its dot. **Locate** goes to the most urgent full terminal or the newest airport. |
+| Expand the chart | Tap **Sectors** or press **M**. Choose a neighboring sector to open, or select an open area and tap **Locate**. |
 | Show the network | **Fit** or **F** restores the overview. **Reset** also resets the 3D camera. |
 | Inspect terrain | Choose **3D** or press **V**. Drag water in **Orbit** mode, or use **A / D** to rotate and **W / S** to tilt. |
 | Change preferences | Open **Settings** for music, labels, sound effects and **Reduce motion**. Turn on **Reduce motion** to freeze the menu flights and switch regions, gauge levels and views instantly. **Guide → Events** explains disruptions and rewards. |
 
-Eight regions unlock with career deliveries. Use the fixed arrows to change the map preview. Each region can expand to 16 airports. A lightning badge means flights slow down. A crescent pauses departures. Fly a passenger directly from the pickup to the destination before a charter expires to earn a seat kit. **Daily run** uses the local date. **Play again** restarts the previous run from day one with its original seed.
+Eight starting regions unlock with career deliveries. Use the fixed arrows to change the map preview. A lightning badge means flights slow down. A crescent pauses departures. Fly a passenger directly from the pickup to the destination before a charter expires to earn a seat kit. **Daily run** uses the local date. **Play again** restarts the previous run from day one with its original seed.
+
+## Grow one network to 24 airports
+
+Each region has 16 scheduled airports in its home area. Open eight surrounding sectors in any connected order during the same run. Your first expansion unlocks at **50 delivered passengers**. The later milestones are 200, 500, 900, 1,400, 2,000, 2,750 and 3,600. They use the current network’s PAX total. Opening a sector keeps your score intact.
+
+1. When **Sectors** turns gold, open the map. Start on any side of Home. A corner becomes eligible once a sector sharing an edge with it is open.
+2. Select **Open sector**. The game pauses and frames the new airport alongside the nearest available gate. You receive a plane, a route permit and a gate permit. The new terminal holds 90 passengers.
+3. Connect the airport before pressing **Play**. Existing routes keep their endpoints, and scheduled airports continue to appear. Long-haul aircraft travel faster and demand arrives in more widely spaced waves as the network grows.
+4. Use **Fit** for the whole network or **Sectors → Home → Locate** for the original islands. At the widest zoom, small markers show queue sizes. Hover for an airport code or zoom in for the full gauges. **Guide → Growth** covers expansion and autosaves.
+
+| Opening the last sector | The expanded network |
+| --- | --- |
+| ![Palm available beside seven open sectors](docs/sectors.png) | ![All 24 airports connected on one chart](docs/expanded.png) |
+
+**[Try the expanded save](docs/expanded.txt)** in **Start Game → Load Game**. This paused week-eight network earned all eight sectors and delivered 3,606 passengers using normal weekly supplies.
 
 ## Music
 
@@ -47,7 +63,7 @@ Open **Settings → Music** at home or **Menu → Music** during a run. The play
 
 - Tap a title to start a new shuffle with that song. **Next** skips ahead.
 - **Mute** silences the music while the playlist continues. **Sound effects** controls the chime independently.
-- The playlist plays offline. Loading an MA1 save leaves the song and music preference alone.
+- The playlist plays offline. Loading a save leaves the song and music preference alone.
 
 [Track list, sources and Scratch credits](music/README.md) · [Preview the playlist](docs/music.png)
 
@@ -63,22 +79,26 @@ The only cloud variable is `☁ World best PAX`. The game sends a whole passenge
 
 ### Autosaves
 
-Choose **Start Game → Autosaves** or **Menu → Autosaves**. Select one of the three newest checkpoints by region, week, day and delivered passengers, then choose **Resume**. The network opens paused. Restoring an older slot moves it to the top and keeps the other two available.
+Choose **Start Game → Autosaves** or **Menu → Autosaves**. Select one of the three newest checkpoints by region, airport count, week, day and delivered passengers, then choose **Resume**. The network opens paused. Restoring an older slot moves it to the top and keeps the other two available.
 
 After an overflow, **Resume checkpoint** goes straight back to the latest checkpoint in that run. **Autosaves** lets you go back further. **Play again** starts over.
 
-The game saves when you start or load a network, every two game days and when you return to the main menu. If any terminal is over 90% full or an overflow alarm is running, the automatic timer tries again the following day. Returning to the menu also skips unsafe saves. The slots are shared across networks in this copy.
+The three slots are shared across networks in this copy. The game saves when you start or load a network, every two game days, after opening a sector and when returning to the main menu. Consecutive openings and the new airport’s first connections while paused share a checkpoint. If a terminal is over 90% full or an overflow alarm is running, automatic updates keep the previous checkpoint. The timer tries again the following day.
+
+| Choose a checkpoint | Recover after a loss |
+| --- | --- |
+| ![Three local autosaves with airport counts, dates and PAX](docs/autosaves.png) | ![Terminal overflow with Resume checkpoint, Autosaves, Play again and Main menu](docs/overflow.png) |
 
 **Export a code before closing or reloading the project.** Slots survive the green flag while the project stays open. They live in local Scratch lists, so saving an edited project file can also include those slots. The distributed SB3 starts empty. No checkpoint is sent to the cloud.
 
 ### Portable save codes
 
 - Choose **Menu → Save Game**. In the editor, right-click the **SaveCode** list and select **Export**. The visible row can be shortened with an ellipsis. The exported text contains the whole code.
-- Without list export, choose **Read code** and join the pages in order. Keep the `MA1-` prefix. Spaces and line breaks are optional.
+- Without list export, choose **Read code** and join the pages in order. Keep the prefix. Original networks use `MA1-`, expanded networks use `MA2-` to include their chosen sectors. Spaces and line breaks are optional.
 - Choose **Start Game → Load Game**, paste the complete code and press Enter. A valid network opens paused. Submit an empty answer to cancel. Damaged codes are checked before the running game is replaced.
 - A checkpoint or code restores your career, logbook, settings, network and camera. Camera coordinates and angles are rounded. Rewinding also rewinds your eligible deliveries. Loading a code or pressing the green flag starts fresh record credit, so previous deliveries cannot be submitted again.
 
-**[Try the week-eight save](docs/week-8.txt)** to explore a full map. Copy its text into **Load Game**. It opens in 3D with 16 airports, 19 aircraft and 4,006 delivered passengers. Time is paused just before the next weekly supply. Check BAY and OAK before pressing Play.
+**[Try the original week-eight save](docs/week-8.txt)** to explore a full home region with all eight expansions available. Copy its text into **Load Game**. It opens in 3D with 16 airports, 19 aircraft and 4,006 delivered passengers. Time is paused just before the next weekly supply. Check BAY and OAK before pressing Play.
 
 ## Rebuild and test
 
@@ -92,9 +112,10 @@ npm test
 
 - `network.py` contains the simulation, menus, motion and route controls. `terrain.py` prepares one set of contour paths and heights. `camera.py` projects the islands, airports and flight arcs together. `movement.py` handles the springs and interactive controls.
 - `thumbnail.py` draws the Stage backdrop. The build exports the identical PNG to `docs/thumbnail.png`. Every Pen frame starts with a full-stage background, so the cover stays hidden until a fresh load.
-- `art.py` draws the original artwork. `display.py` translates drawing operations to Pen lines and costume stamps. Sixteen transparent input targets remember quick airport presses. The separate clone renderer has been retired.
+- `art.py` draws the original artwork. `display.py` translates drawing operations to Pen lines and costume stamps. Twenty-four transparent input targets remember quick airport presses. The separate clone renderer has been retired.
 - `music.py` defines the Stage playlist and shuffle. The six files in `music/` are ready for offline builds. `test-music.js` checks playback order, track selection, muting and navigation using simulated sound completions.
-- `codec.py` generates the MA1 encoder and decoder. `checkpoints.py` manages three local snapshots. `test-checkpoints.js` exercises safe saves, slot rotation, paused edits, invalid codes and recovery after overflow. `build.py` compiles a limited Python syntax into editable Scratch blocks, generates the chime and packages the assets.
+- `sectors.py` maps stable network IDs to physical sites. `test-sectors.js` checks unlocks, the projection cache, edge selection, 24-airport recovery, the third route page and 120 aircraft on 60 links.
+- `codec.py` generates the MA1 and MA2 encoder and decoder. `checkpoints.py` manages three local snapshots. `test-checkpoints.js` exercises safe saves, slot rotation, paused edits, invalid codes and recovery after overflow. `build.py` compiles a limited Python syntax into editable Scratch blocks, generates the chime and packages the assets.
 - `audit.py` checks the archive, asset hashes and sizes, block references, starting state and common privacy risks. `test.js` runs the packaged game in Scratch VM, including transfers, overload, replay, timing, navigation, the camera transition, terrain alignment, disabled upgrades, save integrity and a 40-route stress case.
 - `test-cloud.js` runs two independent players and passes scores through the Scratch cloud interface in memory. It checks both menus, ties, delayed updates and simultaneous records without contacting a public server.
 

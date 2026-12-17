@@ -19,7 +19,7 @@ def start():
     pulse = 0
     career = 0
     best = 0
-    # Never initialize the cloud variable from a green flag or an MA1 code.
+    # Never initialize the cloud variable from a green flag or a save code.
     # Retain the largest value seen and its origin across restarts.
     earnedBest = 0
     retryRecord = 0
@@ -59,7 +59,7 @@ def start():
 def on_read_code():
     # Waiting for text must not stop the flights behind the load card.
     # Hand the answer back to the frame loop to decode between redraws.
-    ask("Paste an MA1 save code. Leave blank to cancel.")
+    ask("Paste an MA1 or MA2 save code. Leave blank to cancel.")
     answerReady = 1
 
 
@@ -91,6 +91,16 @@ def frame():
         keyheld = 1
     else:
         keyheld = 0
+    if key("m"):
+        if mapKey == 0 and held == 0:
+            if mode == 1:
+                open_sectors()
+            else:
+                if mode == 20:
+                    mode = 1
+        mapKey = 1
+    else:
+        mapKey = 0
     if down:
         if held == 0:
             aimed = chosen
@@ -110,7 +120,9 @@ def frame():
             dragMap = 0
             moving = 0
         if captured > 0 and mode == 1 and toolDown == 0:
-            if (held == 0 and chosen == 0) or (held == 1 and aimed == 0):
+            # A remembered quick tap must not replace an actual drag source
+            # if its invisible input target lagged behind a moving camera.
+            if chosen == 0:
                 chosen = captured
             held = 1
         captured = 0
@@ -129,8 +141,11 @@ def frame():
     world_record()
     if mode == 1:
         camera()
-        if paused == 0 and not elapsed < nextAuto:
+        if (paused == 0 and not elapsed < nextAuto) or (
+            sectorSave == 1 and travel == 0
+        ):
             try_checkpoint()
+            sectorSave = 0
     else:
         driftX = 0
         driftY = 0
@@ -184,21 +199,21 @@ def begin():
     clear(Cost)
     clear(Next)
     i = 0
-    for _ in range(16):
+    for _ in range(24):
         i += 1
-        append(X, ChartX[(region - 1) * 16 + i])
-        append(Y, ChartY[(region - 1) * 16 + i])
+        append(X, 0)
+        append(Y, 0)
         append(Waiting, 0)
         append(Capacity, 60)
         append(Gates, 0)
         append(Limit, 3)
         append(Alarm, 0)
-    for _ in range(256):
+    for _ in range(576):
         append(Connecting, 0)
         append(Queue, 0)
         append(Cost, 9999)
         append(Next, 0)
-    for _ in range(80):
+    for _ in range(120):
         append(Partner, 0)
         append(Growth, 1)
         append(From, 0)
@@ -208,7 +223,7 @@ def begin():
         append(Progress, 0)
         append(Duration, 0)
         append(Change, 0)
-        for _ in range(16):
+        for _ in range(24):
             append(Transit, 0)
             append(Cargo, 0)
     mode = 1
@@ -253,9 +268,10 @@ def begin():
     generated = 6
     active = 0
     dirty = 0
+    reset_sectors()
     reset_camera()
     Queue[2] = 3
-    Queue[17] = 3
+    Queue[25] = 3
     Waiting[1] = 3
     Waiting[2] = 3
 
@@ -266,6 +282,8 @@ def hit_test():
     near = 26 * 26
     if compact == 1:
         near = 18 * 18
+    if overview == 1:
+        near = 12 * 12
     if toolHit > 0:
         near = 0
     h = 0
@@ -329,6 +347,8 @@ def release():
             resume_checkpoint()
         if abs(mx - 108) < 54:
             open_checkpoints()
+    if screen == 20:
+        sector_input()
     if screen == 21:
         checkpoint_input()
     if (screen == 11 and abs(mx) < 156 and abs(my - 70) < 16) or (
@@ -369,11 +389,10 @@ def release():
         if abs(my + 104) < 17:
             if abs(mx) < 57:
                 mode = 6
-            if total - links > 20:
-                if abs(mx - 120) < 57:
-                    directoryPage = 1
-                if abs(mx + 120) < 57:
-                    directoryPage = 0
+            if abs(mx - 120) < 57 and total - links > (directoryPage + 1) * 20:
+                directoryPage += 1
+            if abs(mx + 120) < 57 and directoryPage > 0:
+                directoryPage += -1
         else:
             selecting = 1
             directory()
@@ -475,11 +494,15 @@ def release():
             else:
                 kits += 1
             mode = 1
-    if (screen == 5 or screen == 18) and abs(my + 104) < 17:
+    if (screen == 5 or screen == 18 or screen == 22) and abs(my + 104) < 17:
         if abs(mx) < 57:
             mode = 1
         if screen == 5 and abs(mx - 120) < 57:
             mode = 18
+        if screen == 5 and abs(mx + 120) < 57:
+            mode = 22
+        if screen == 22 and abs(mx - 120) < 57:
+            mode = 5
         if screen == 18 and abs(mx + 120) < 57:
             mode = 5
     if (screen == 6 or screen == 7) and abs(my + 90) < 17:
@@ -531,18 +554,23 @@ def chart_commands():
             mode = 6
     else:
         if my < -138:
-            if abs(mx - 32) < 18:
+            if abs(mx - 22) < 16:
                 factor = 1 / 1.25
                 change_zoom()
-            if abs(mx - 70) < 18:
+            if abs(mx - 56) < 16:
                 factor = 1.25
                 change_zoom()
-            if abs(mx - 122) < 27:
+            if abs(mx - 100) < 26:
                 focus_alert()
-            if abs(mx - 191) < 35:
+            if abs(mx - 157) < 29:
+                open_sectors()
+            if abs(mx - 212) < 25:
                 mode = 5
         else:
             if chosen > 0:
+                if hit == 0:
+                    pick_edge()
+                    hit = focus
                 if hit > 0:
                     if hit == chosen:
                         if reroute == 0:
@@ -617,6 +645,14 @@ def connect():
             Growth[r] = 0
             Progress[r] = -1
             dirty = 1
+            # Save the first connections with the new sector, without
+            # consuming an extra slot while the player is still planning.
+            if (
+                paused == 1
+                and elapsed == lastExpansion
+                and (chosen == opening or hit == opening)
+            ):
+                sectorSave = 1
             messageTime = 0
 
 
@@ -624,12 +660,16 @@ def measure():
     dx = WorldX[To[r]] - WorldX[From[r]]
     dy = WorldY[To[r]] - WorldY[From[r]]
     Duration[r] = round(sqrt(dx * dx + dy * dy) * 1000 / 17) / 1000
+    # Long-haul aircraft cruise faster outside the original region. Retain
+    # exact legacy timings for every flight between the original sites.
+    if Site[To[r]] > 16 or Site[From[r]] > 16:
+        Duration[r] = round(sqrt(dx * dx + dy * dy) * 1000 / 38) / 1000
 
 
 def plan():
     # Weighted all-pairs shortest paths with a turnaround cost.
     i = 0
-    for _ in range(256):
+    for _ in range(576):
         i += 1
         Cost[i] = 9999
         Next[i] = 0
@@ -637,8 +677,8 @@ def plan():
     for _ in range(active):
         i += 1
         if From[i] > 0:
-            u = (From[i] - 1) * 16 + To[i]
-            v = (To[i] - 1) * 16 + From[i]
+            u = (From[i] - 1) * 24 + To[i]
+            v = (To[i] - 1) * 24 + From[i]
             Cost[u] = Duration[i] + 1
             Cost[v] = Duration[i] + 1
             Next[u] = To[i]
@@ -649,13 +689,13 @@ def plan():
         i = 0
         for _ in range(ports):
             i += 1
-            u = (i - 1) * 16 + k
+            u = (i - 1) * 24 + k
             if Cost[u] < 9999 and not i == k:
                 j = 0
                 for _ in range(ports):
                     j += 1
-                    v = (k - 1) * 16 + j
-                    w = (i - 1) * 16 + j
+                    v = (k - 1) * 24 + j
+                    w = (i - 1) * 24 + j
                     if not i == j and Cost[u] + Cost[v] < Cost[w]:
                         Cost[w] = Cost[u] + Cost[v]
                         Next[w] = Next[u]
@@ -667,12 +707,12 @@ def board():
     j = 0
     for _ in range(ports):
         j += 1
-        q = (origin - 1) * 16 + j
+        q = (origin - 1) * 24 + j
         if Next[q] == To[r] and Queue[q] > 0:
             count = Queue[q]
             if count > Seats[r] - Load[r]:
                 count = Seats[r] - Load[r]
-            c = (r - 1) * 16 + j
+            c = (r - 1) * 24 + j
             via = Connecting[q]
             if via > count:
                 via = count
@@ -690,13 +730,18 @@ def land():
     j = 0
     for _ in range(ports):
         j += 1
-        c = (r - 1) * 16 + j
+        c = (r - 1) * 24 + j
         if Cargo[c] > 0:
             if j == dest:
                 deliveredVia += Transit[c]
                 if deliveredVia > 0:
                     Badges[2] = 1
                 score += Cargo[c]
+                if expansion == 0 and sectors < 8:
+                    expansion_status()
+                    if expansion == 1:
+                        message = 23
+                        messageTime = 5
                 runPax += Cargo[c]
                 if runPax > earnedBest:
                     earnedBest = runPax
@@ -706,7 +751,7 @@ def land():
                 if score > best:
                     best = score
             else:
-                q = (dest - 1) * 16 + j
+                q = (dest - 1) * 24 + j
                 Connecting[q] = Connecting[q] + Cargo[c]
                 Queue[q] = Queue[q] + Cargo[c]
                 Waiting[dest] = Waiting[dest] + Cargo[c]
@@ -813,15 +858,16 @@ def simulate():
             mode = 4
             chosen = 0
             reroute = 0
-    if not elapsed < nextPort and ports < 16 and not (ports == 8 and week < 4):
+    coreCount = ports - sectors
+    if not elapsed < nextPort and coreCount < 16 and not (coreCount == 8 and week < 4):
         ports += 1
         opening = ports
         pulse = 0
-        if ports == 8:
+        if coreCount == 7:
             Badges[5] = 1
         chime()
         nextPort += 42
-        if ports > 7:
+        if coreCount > 6:
             nextPort = elapsed + 68
         message = 5
         messageTime = 4
@@ -830,8 +876,14 @@ def simulate():
         interval = 1.7 / (1 + (week - 1) * 0.16)
         if ports > 8:
             interval = 1.84 - (ports - 9) * 0.04
+            if ports > 16:
+                # More destinations already increase demand on every wave.
+                interval = 1.56
             if week > 10:
                 interval = interval / (1 + (week - 10) * 0.08)
+        # Every wave generates one passenger per airport. Spread the waves
+        # on the larger charts to allow time for extra transfer legs.
+        interval = interval * (1 + sectors * 0.12)
         if interval < 0.32:
             interval = 0.32
         spawn += round(interval * 1000) / 1000
@@ -843,7 +895,7 @@ def simulate():
             j = seed % (ports - 1) + 1
             if not j < i:
                 j += 1
-            q = (i - 1) * 16 + j
+            q = (i - 1) * 24 + j
             Queue[q] = Queue[q] + 1
             Waiting[i] = Waiting[i] + 1
     if dirty == 1:
@@ -973,11 +1025,11 @@ def region_card():
     cardAlpha = alpha
     # Exchange the artwork at its dimmest point, so two region names never
     # overlap. Both directions meet at the same scale and position.
-    dip = 4 * Motion[65] * (1 - Motion[65])
-    offsetX = slideStart * dip * (1 - 2 * Motion[65])
+    dip = 4 * Motion[29] * (1 - Motion[29])
+    offsetX = slideStart * dip * (1 - 2 * Motion[29])
     alpha += (100 - cardAlpha) * 0.84 * dip * dip
     scale = 100 - 4 * dip
-    if Motion[65] > 0.5:
+    if Motion[29] > 0.5:
         wear(join("menu", oldRegion))
     else:
         wear(join("menu", region))
@@ -990,6 +1042,11 @@ def region_card():
 
 
 def draw_page():
+    if page == 22:
+        wear("growthGuide")
+        stamp()
+    if page == 20:
+        sector_page()
     if page == 21:
         checkpoint_page()
     if page == 10:
@@ -1004,7 +1061,7 @@ def draw_page():
     if page == 19:
         wear("music")
         stamp()
-        goto(0, 70 - 22 * Motion[66])
+        goto(0, 70 - 22 * Motion[30])
         wear(join("playing", musicMuted))
         stamp()
         goto(0, 0)
@@ -1036,8 +1093,10 @@ def draw_page():
         wear("directorySingle")
         if total == links:
             wear("directoryEmpty")
-        if total - links > 20:
+        if total - links > 20 and not total - links > 40:
             wear(join("directory", directoryPage))
+        if total - links > 40:
+            wear(join("directoryLarge", directoryPage))
         stamp()
         directory()
     if page == 0:
@@ -1086,17 +1145,17 @@ def draw_page():
         stamp()
         if page == 7:
             py = 24
-            px = -98
+            px = -112
             value = score
-            number()
-            px = 12
+            centered_number()
+            px = 0
             value = deliveredVia
-            number()
-            px = 119
+            centered_number()
+            px = 112
             value = (week - 1) * 7 + day
-            number()
+            centered_number()
             goto(-36, -9)
-            wear(join("code", danger))
+            wear(join("code", Site[danger]))
             stamp()
             py = -9
             px = 106
@@ -1137,7 +1196,8 @@ def show_page():
 
 
 def airspace():
-    width(2)
+    distant = Motion[38]
+    width(2 - 0.75 * distant)
     r = 0
     for _ in range(active):
         r += 1
@@ -1164,6 +1224,8 @@ def airspace():
             b = To[r]
             draw_flight()
     turn(90)
+    if overview == 1 and mode == 1:
+        hit_test()
     i = 0
     for _ in range(ports):
         i += 1
@@ -1171,6 +1233,21 @@ def airspace():
             draw_marker()
         else:
             edge()
+    # A single label floats above the chart instead of covering adjacent
+    # queues. Never let another airport draw over the focused code.
+    if overview == 1 and mode == 1 and labels == 1 and moving == 0:
+        focusLabel = hit
+        if hit == 0:
+            focusLabel = chosen
+        if focusLabel > 0 and OnMap[focusLabel] == 1:
+            emphasis = Motion[72 + focusLabel]
+            goto(X[focusLabel], Y[focusLabel] + 15 + 5 * emphasis)
+            wear(join("code", Site[focusLabel]))
+            alpha = 100 * (1 - emphasis)
+            stamp()
+            alpha = 0
+    if mode == 1 and moving == 0 and labels == 1 and toolHit == 0:
+        edge_label()
 
 
 def draw_marker():
@@ -1183,18 +1260,28 @@ def draw_marker():
         scale = 100
         alpha = 0
     if i == storm:
+        scale = 100 - 42 * distant
         wear("storm")
         stamp()
+        scale = 100
     channel = 72 + i
     springGoal = 0
-    if i == chosen or (
-        toolHit == 0 and moving == 0 and abs(mx - X[i]) < 20 and abs(my - Y[i]) < 20
+    if (
+        i == chosen
+        or (overview == 1 and hit == i and mode == 1)
+        or (
+            overview == 0
+            and toolHit == 0
+            and moving == 0
+            and abs(mx - X[i]) < 20
+            and abs(my - Y[i]) < 20
+        )
     ):
         springGoal = 1
     animate()
     if springPos > 0:
         alpha = 100 * (1 - springPos)
-        scale = 80 + 20 * springPos
+        scale = (80 + 20 * springPos) * (1 - 0.39 * distant)
         wear("pick")
         stamp()
         alpha = 0
@@ -1211,8 +1298,9 @@ def draw_marker():
         tint = 1
     if not Waiting[i] < Capacity[i]:
         tint = 2
-    if blend < 1:
-        alpha = 100 * blend * blend
+    scale = 100 - 35 * distant
+    if blend < 1 and distant < 1:
+        alpha = 100 - 100 * (1 - blend * blend) * (1 - distant)
         fillLevel = Motion[48 + i]
         if fillLevel == 0:
             wear("empty")
@@ -1226,38 +1314,48 @@ def draw_marker():
             else:
                 wear(join("leading", tint))
         stamp()
-    if blend > 0:
-        alpha = 100 * (1 - blend)
+    if blend > 0 and distant < 1:
+        alpha = 100 - 100 * blend * (1 - distant)
         wear(join("compact", tint))
         stamp()
-    if Motion[1] > 0:
+    if distant > 0:
+        alpha = 100 * (1 - distant)
+        scale = 120 - 20 * distant
+        wear(join("pin", tint))
+        stamp()
+    if Motion[1] > 0 and distant < 1:
         goto(X[i], Y[i] + 26 - 20 * blend)
         if blend < 1:
-            alpha = 100 - 100 * Motion[1] * (1 - blend)
+            alpha = 100 - 100 * Motion[1] * (1 - blend) * (1 - distant)
             scale = 100 - 17 * blend
-            wear(join("code", i))
+            wear(join("code", Site[i]))
             stamp()
         if blend > 0:
-            alpha = 100 - 100 * Motion[1] * blend
+            alpha = 100 - 100 * Motion[1] * blend * (1 - distant)
             scale = 120 - 20 * blend
-            wear(join("tag", i))
+            wear(join("tag", Site[i]))
             stamp()
     alpha = 0
-    scale = 100
+    scale = 100 - 16 * distant
     value = Waiting[i]
+    if value > 99:
+        scale = 100 - 28 * distant
     px = X[i]
-    py = Y[i] - 5.5 * blend
+    py = Y[i] - 5.5 * blend * (1 - distant)
     centered_number()
+    scale = 100
     if i == curfew or i == storm:
         # Place the event badge above the opaque gauge and inside the map.
-        badgeX = X[i] + 20
+        badgeX = X[i] + 20 - 10 * distant
         if badgeX > 231 or (tilt > 0 and badgeX > 193 and Y[i] > 0):
-            badgeX = X[i] - 20
+            badgeX = X[i] - 20 + 10 * distant
         goto(badgeX, Y[i] + 9)
+        scale = 100 - 30 * distant
         wear("night")
         if i == storm:
             wear("bolt")
         stamp()
+        scale = 100
 
 
 def instruments():
@@ -1336,10 +1434,10 @@ def advisories():
             wear("charter")
             stamp()
             goto(-54, rowY)
-            wear(join("code", pickup))
+            wear(join("code", Site[pickup]))
             stamp()
             goto(4, rowY)
-            wear(join("code", dropoff))
+            wear(join("code", Site[dropoff]))
             stamp()
             py = rowY
             px = 119
@@ -1356,7 +1454,7 @@ def advisories():
                 value = ceiling(20 - warning)
                 number()
                 goto(-183, rowY)
-                wear(join("code", danger))
+                wear(join("code", Site[danger]))
                 stamp()
         alpha = 0
 
@@ -1420,7 +1518,7 @@ def terminal_panel():
     channel = 24
     action_button()
     goto(-99, 102)
-    wear(join("code", terminal))
+    wear(join("code", Site[terminal]))
     stamp()
     py = 73
     px = -28
@@ -1436,16 +1534,25 @@ def terminal_panel():
     value = Limit[terminal]
     number()
     i = 0
+    columns = 4
+    if ports > 16:
+        columns = 6
+        scale = 84
     for _ in range(ports):
         i += 1
-        py = 22 - floor((i - 1) / 4) * 19
+        py = 22 - floor((i - 1) / columns) * 19
         px = -151 + (i - 1) % 4 * 88
+        if columns == 6:
+            px = -167 + (i - 1) % 6 * 60
         goto(px, py)
-        wear(join("code", i))
+        wear(join("code", Site[i]))
         stamp()
         px += 44
-        value = Queue[(terminal - 1) * 16 + i]
+        if columns == 6:
+            px += -9
+        value = Queue[(terminal - 1) * 24 + i]
         number()
+    scale = 100
 
 
 def service_panel():
@@ -1486,10 +1593,10 @@ def service_panel():
             wear("extra2")
         stamp()
     goto(-44, 33)
-    wear(join("code", From[service]))
+    wear(join("code", Site[From[service]]))
     stamp()
     goto(44, 33)
-    wear(join("code", To[service]))
+    wear(join("code", Site[To[service]]))
     stamp()
     py = -25
     px = -78
@@ -1552,10 +1659,10 @@ def directory():
                     wear("chip1")
                 stamp()
                 goto(cx - 21, cy)
-                wear(join("code", From[i]))
+                wear(join("code", Site[From[i]]))
                 stamp()
                 goto(cx + 21, cy)
-                wear(join("code", To[i]))
+                wear(join("code", Site[To[i]]))
                 stamp()
             index += 1
 
@@ -1640,27 +1747,27 @@ def motion():
     preferences()
     panel_motion()
     if mode == 19:
-        channel = 66
+        channel = 30
         springGoal = nowPlaying
         if not previous == mode:
-            Motion[66] = nowPlaying
-            Speeds[66] = 0
+            Motion[30] = nowPlaying
+            Speeds[30] = 0
         animate()
     if mode == 1 or inPanel == 1:
         capacity_motion()
     if not previous == mode:
         spring = 1
         velocity = 0
-        Motion[65] = 0
-        Speeds[65] = 0
+        Motion[29] = 0
+        Speeds[29] = 0
     if previous == 0 and mode == 0 and not previousRegion == region:
         # A quick opposite tap reverses the running slide in place.
-        if region == oldRegion and Motion[65] > 0:
-            Motion[65] = 1 - Motion[65]
-            Speeds[65] = 0 - Speeds[65]
+        if region == oldRegion and Motion[29] > 0:
+            Motion[29] = 1 - Motion[29]
+            Speeds[29] = 0 - Speeds[29]
         else:
-            Motion[65] = 1
-            Speeds[65] = 0
+            Motion[29] = 1
+            Speeds[29] = 0
         oldRegion = previousRegion
         slideStart = 14
         if (region - previousRegion) % 8 == 7:
@@ -1675,10 +1782,10 @@ def motion():
         spring = springPos
         velocity = springSpeed
     if mode == 0:
-        if Motion[65] > 0 or not Speeds[65] == 0:
+        if Motion[29] > 0 or not Speeds[29] == 0:
             rate = 21
             spring_rate()
-            channel = 65
+            channel = 29
             springGoal = 0
             animate()
             ui_rate()

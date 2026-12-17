@@ -1,17 +1,19 @@
 # Local rolling history. The clean build contains no checkpoints. Scratch
 # keeps the hidden lists between flag presses in the same loaded project.
 def start_checkpoints():
-    if not countof(AutoCodes) == 3:
+    if not countof(AutoCodes) == 3 or not countof(AutoPorts) == 3:
         clear(AutoCodes)
         clear(AutoWeek)
         clear(AutoDay)
         clear(AutoRegion)
+        clear(AutoPorts)
         clear(AutoScore)
         for _ in range(3):
             append(AutoCodes, "")
             append(AutoWeek, 0)
             append(AutoDay, 0)
             append(AutoRegion, 0)
+            append(AutoPorts, 0)
             append(AutoScore, 0)
     # Never publish someone else's progress from a re-opened project file.
     clear(AutoCredit)
@@ -40,9 +42,13 @@ def checkpoint():
     # Manual export is the only path that reveals the SaveCode monitor.
     capture_game()
     shiftCount = 2
-    if token == AutoCodes[1]:
+    # Opening several sectors while paused is one planning session. Keep
+    # the two earlier checkpoints instead of filling every slot at once.
+    if token == AutoCodes[1] or (paused == 1 and elapsed == lastExpansion):
         shiftCount = 0
     store_checkpoint()
+    if sectorSave == 1:
+        lastExpansion = elapsed
 
 
 def store_checkpoint():
@@ -54,6 +60,7 @@ def store_checkpoint():
         AutoWeek[autoIndex] = AutoWeek[autoIndex - 1]
         AutoDay[autoIndex] = AutoDay[autoIndex - 1]
         AutoRegion[autoIndex] = AutoRegion[autoIndex - 1]
+        AutoPorts[autoIndex] = AutoPorts[autoIndex - 1]
         AutoScore[autoIndex] = AutoScore[autoIndex - 1]
         AutoCredit[autoIndex] = AutoCredit[autoIndex - 1]
         autoIndex += -1
@@ -61,6 +68,7 @@ def store_checkpoint():
     AutoWeek[1] = week
     AutoDay[1] = day
     AutoRegion[1] = region
+    AutoPorts[1] = ports
     AutoScore[1] = score
     AutoCredit[1] = runPax
     token = ""
@@ -82,7 +90,10 @@ def checkpoint_input():
         autoIndex = 0
         for _ in range(3):
             autoIndex += 1
-            if abs(my - (84 - autoIndex * 44)) < 20 and length(AutoCodes[autoIndex]) > 0:
+            if (
+                abs(my - (84 - autoIndex * 44)) < 20
+                and length(AutoCodes[autoIndex]) > 0
+            ):
                 autoSlot = autoIndex
                 autoError = 0
     if abs(my + 104) < 17:
@@ -130,6 +141,13 @@ def checkpoint_page():
         if length(AutoCodes[autoIndex]) > 0:
             wear(join("autoRow", AutoRegion[autoIndex]))
             stamp()
+            value = AutoPorts[autoIndex]
+            scale = 81
+            px = -147
+            py += -8
+            number()
+            scale = 100
+            py += 8
             value = AutoWeek[autoIndex]
             px = -4
             number()

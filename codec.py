@@ -1,4 +1,4 @@
-"""Build matching save and load stacks from one bounded MA1 field schema."""
+"""Keep MA1 portable. MA2 adds eight site assignments after the old fields."""
 
 alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 header = """region daily ports active seed initial score career best High second third deliveredVia charters charter pickup dropoff storm curfew fleet links total kits halls permits week day elapsed nextDay nextPort spawn generated speed labels sound reduced camX camY magnify orbit pitch view""".split()
@@ -27,9 +27,9 @@ def checks():
         "day": (1, 7),
         "week": (1, 100000),
         "speed": (1, 3),
-        "magnify": (520, 1800),
-        "camX": (630, 1370),
-        "camY": (778, 1222),
+        "magnify": (260, 1800),
+        "camX": (360, 1640),
+        "camY": (595, 1405),
         "pitch": (22, 76),
         "orbit": (0, 360),
         **{k: (0, 1) for k in "sound labels reduced view".split()},
@@ -39,6 +39,14 @@ def checks():
     for field, (lo, hi) in ranges.items():
         i = header.index(field) + 1
         lines.append(f"    if Packed[{i}]<{lo} or Packed[{i}]>{hi}:")
+        lines.append("        valid = 0")
+    for field, lo, hi in (
+        ("magnify", 520, 1800),
+        ("camX", 630, 1370),
+        ("camY", 778, 1222),
+    ):
+        i = header.index(field) + 1
+        lines.append(f"    if version==1 and (Packed[{i}]<{lo} or Packed[{i}]>{hi}):")
         lines.append("        valid = 0")
     return "\n".join(lines)
 
@@ -62,11 +70,20 @@ def source():
         read.append(f"    {k} = Packed[{i}]/{scale.get(k,1)}-{bias.get(k,0)}")
     read.extend(
         [
+            "    if version == 2:",
+            "        sectors = ownedCount",
+            "        fieldIndex = 0",
+            "        for _ in range(8):",
+            "            fieldIndex += 1",
+            "            Owned[fieldIndex] = Packed[expected-8+fieldIndex]",
+            "        map_sites()",
+            "    expansion_status()",
             "    tilt = view",
             "    tiltVelocity = 0",
             "    project()",
             "    reset_motion()",
             "    Motion[13] = compact*labels",
+            "    Motion[38] = overview",
         ]
     )
     read.append(f"    cursor = {len(header)}")
@@ -81,7 +98,7 @@ def source():
             )
             if "*" in n:
                 lines.append(
-                    "        address = floor((fieldIndex-1)/ports)*16+(fieldIndex-1)%ports+1"
+                    "        address = floor((fieldIndex-1)/ports)*24+(fieldIndex-1)%ports+1"
                 )
             else:
                 lines.append("        address = fieldIndex")
@@ -95,7 +112,16 @@ def source():
                     f"        {k}[address] = Packed[cursor]/{scale.get(k,1)}-{bias.get(k,0)}",
                 ]
             )
-    write.append("    encode()")
+    write.extend(
+        [
+            "    if sectors > 0:",
+            "        fieldIndex = 0",
+            "        for _ in range(8):",
+            "            fieldIndex += 1",
+            "            append(Packed, Owned[fieldIndex])",
+            "    encode()",
+        ]
+    )
     read.append("    restore_counts()")
     return (
         "\n"
@@ -112,6 +138,8 @@ def source():
 logic = """
 def encode():
     token = "MA1-"
+    if sectors > 0:
+        token = "MA2-"
     checksum = 17
     zeros = 0
     fieldIndex = 0
@@ -173,7 +201,8 @@ def decode():
         symbol = ""
         rawCode = ""
     codeLength = length(token)
-    if codeLength>20000 or codeLength<8 or not letter(1,token)=="M" or not letter(2,token)=="A" or not letter(3,token)=="1" or not letter(4,token)=="-":
+    version = letter(3,token)
+    if codeLength>20000 or codeLength<8 or not letter(1,token)=="M" or not letter(2,token)=="A" or not (version=="1" or version=="2") or not letter(4,token)=="-":
         valid = 0
     if valid==1:
         cursor = 4
@@ -198,7 +227,7 @@ def decode():
                         else:
                             checksum = (checksum*131+word)%65521
                             if zeros==1:
-                                if word<1 or word+countof(Packed)>4000:
+                                if word<1 or word+countof(Packed)>7760:
                                     valid = 0
                                 else:
                                     for _ in range(word):
@@ -208,13 +237,20 @@ def decode():
                                 if word==0:
                                     zeros = 1
                                 else:
-                                    append(Packed,word)
+                                    if countof(Packed)<7760:
+                                        append(Packed,word)
+                                    else:
+                                        valid = 0
                         factor = 1
                         word = 0
         pcount = Packed[3]
         acount = Packed[4]
         expected = HEADER_SIZE+6+pcount*3+acount*6+pcount*pcount*2+acount*pcount*2
-        if not factor==1 or not expected==countof(Packed) or Packed[1]<1 or Packed[1]>8 or pcount<2 or pcount>16 or acount>80:
+        if version==2:
+            expected += 8
+        if version==1 and (pcount>16 or acount>80):
+            valid = 0
+        if not factor==1 or not expected==countof(Packed) or Packed[1]<1 or Packed[1]>8 or pcount<2 or pcount>24 or acount>120:
             valid = 0
     if valid==1:
         validate_fields()
@@ -279,6 +315,43 @@ HEADER_CHECKS
         flightIndex += 1
     if not counted==Packed[DEMAND_INDEX]:
         valid = 0
+    if version==2:
+        validate_sectors()
+
+def validate_sectors():
+    # Check ID uniqueness and original opening order without touching the
+    # current network. Corners need an earlier side sector as a neighbor.
+    ownedCount = 0
+    clear(DecodedSites)
+    fieldIndex = 0
+    for _ in range(8):
+        fieldIndex += 1
+        outerID = Packed[expected-8+fieldIndex]
+        if outerID>0:
+            if outerID<3 or outerID>pcount or indexof(DecodedSites,outerID)>0:
+                valid = 0
+            ownedCount += 1
+        append(DecodedSites,outerID)
+    if ownedCount==0 or pcount-ownedCount<2 or pcount-ownedCount>16:
+        valid = 0
+    if Packed[SCORE_INDEX]<SectorCost[ownedCount]:
+        valid = 0
+    corner = 0
+    for _ in range(4):
+        corner += 1
+        sideA = 2
+        sideB = 4
+        cornerIndex = 1
+        if corner>2:
+            sideA = 7
+            cornerIndex += 5
+        if corner%2==0:
+            sideB = 5
+            cornerIndex += 2
+        outerID = DecodedSites[cornerIndex]
+        if outerID>0 and not (DecodedSites[sideA]>0 and DecodedSites[sideA]<outerID) and not (DecodedSites[sideB]>0 and DecodedSites[sideB]<outerID):
+            valid = 0
+    clear(DecodedSites)
 
 def restore_counts():
     substep = elapsed - floor(elapsed * 10 + 0.000001) / 10
@@ -293,7 +366,7 @@ def restore_counts():
         j = 0
         for _ in range(ports):
             j += 1
-            Waiting[i] = Waiting[i]+Queue[(i-1)*16+j]
+            Waiting[i] = Waiting[i]+Queue[(i-1)*24+j]
         Motion[48+i] = Waiting[i]/Capacity[i]
         if Motion[48+i]>1:
             Motion[48+i] = 1
@@ -308,7 +381,7 @@ def restore_counts():
             j = 0
             for _ in range(ports):
                 j += 1
-                Load[r] = Load[r]+Cargo[(r-1)*16+j]
+                Load[r] = Load[r]+Cargo[(r-1)*24+j]
     dirty = 1
     held = 0
     captured = 0

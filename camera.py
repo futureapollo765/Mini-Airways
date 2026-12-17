@@ -27,17 +27,21 @@ def reset_camera():
     clear(Depth)
     clear(Order)
     clear(OnMap)
-    for _ in range(16):
+    clear(EdgePosX)
+    clear(EdgePosY)
+    clear(EdgeAim)
+    clear(Clockwise)
+    clear(Counterclockwise)
+    for _ in range(24):
+        append(EdgePosX, 0)
+        append(EdgePosY, 0)
+        append(EdgeAim, 0)
+        append(Clockwise, 0)
+        append(Counterclockwise, 0)
         append(Depth, 0)
         append(Order, 0)
         append(OnMap, 0)
-    clear(WorldX)
-    clear(WorldY)
-    i = 0
-    for _ in range(16):
-        i += 1
-        append(WorldX, X[i])
-        append(WorldY, Y[i])
+    map_sites()
     project()
 
 
@@ -185,23 +189,81 @@ def camera_move():
 def change_zoom():
     prepare_move()
     goalZoom = goalZoom * factor
-    if goalZoom < 0.52:
-        goalZoom = 0.52
+    if goalZoom < minZoom:
+        goalZoom = minZoom
     if goalZoom > 1.8:
         goalZoom = 1.8
 
 
-def fit():
+def home_view():
     prepare_move()
     goalOrbit = 0
     goalPitch = 45
     goalX = 0
     goalY = 0
     goalZoom = 1
-    if ports > 8:
+    if ports - sectors > 8:
         # Leave the alert row below the southernmost compact marker.
         goalZoom = 0.52
         goalY = -27
+
+
+def start_bounds():
+    boundsCount = 1
+    minX = WorldX[boundsIndex]
+    maxX = minX
+    minY = WorldY[boundsIndex]
+    maxY = minY
+
+
+def extend_bounds():
+    boundsCount += 1
+    if minX > WorldX[boundsIndex]:
+        minX = WorldX[boundsIndex]
+    if maxX < WorldX[boundsIndex]:
+        maxX = WorldX[boundsIndex]
+    if minY > WorldY[boundsIndex]:
+        minY = WorldY[boundsIndex]
+    if maxY < WorldY[boundsIndex]:
+        maxY = WorldY[boundsIndex]
+
+
+def frame_bounds():
+    # Reserve space for the inspector tools and the bottom tip at any tilt.
+    prepare_move()
+    goalOrbit = 0
+    goalPitch = 52
+    goalZoom = 0.9
+    frameWidth = 368
+    frameHeight = 202
+    if boundsCount == 2:
+        # A close-up of a new connection also needs the edge lane.
+        frameWidth = 350
+        frameHeight = 158
+    if (maxX - minX) * goalZoom > frameWidth:
+        goalZoom = frameWidth / (maxX - minX)
+    if (maxY - minY) * goalZoom > frameHeight:
+        goalZoom = frameHeight / (maxY - minY)
+    if goalZoom < minZoom:
+        goalZoom = minZoom
+    goalX = (minX + maxX) / 2 + 13 / goalZoom
+    goalY = (minY + maxY) / 2 - 9 / goalZoom
+    if goalX > rightLimit:
+        goalX = rightLimit
+    if goalY < lowerLimit:
+        goalY = lowerLimit
+
+
+def fit():
+    if sectors == 0:
+        home_view()
+    else:
+        boundsIndex = 1
+        start_bounds()
+        for _ in range(ports - 1):
+            boundsIndex += 1
+            extend_bounds()
+        frame_bounds()
 
 
 def camera():
@@ -257,15 +319,21 @@ def camera():
         pitch = 22
     if pitch > 76:
         pitch = 76
-    if magnify < 0.52:
-        magnify = 0.52
+    if magnify < minZoom:
+        magnify = minZoom
     if magnify > 1.8:
         magnify = 1.8
-    if abs(camX) > 370:
-        camX = 370 * camX / abs(camX)
+    if camX > rightLimit:
+        camX = rightLimit
         driftX = 0
-    if abs(camY) > 222:
-        camY = 222 * camY / abs(camY)
+    if camX < leftLimit:
+        camX = leftLimit
+        driftX = 0
+    if camY > upperLimit:
+        camY = upperLimit
+        driftY = 0
+    if camY < lowerLimit:
+        camY = lowerLimit
         driftY = 0
     tilt_camera()
     project()
@@ -296,6 +364,9 @@ def project():
     yaw = (turnArc * tilt) % 360
     elevation = 90 - (90 - pitch) * tilt
     compact = 0
+    overview = 0
+    if magnify < 0.46:
+        overview = 1
     if magnify < 0.77 or elevation < 38:
         compact = 1
     east = cos(yaw)
@@ -305,7 +376,8 @@ def project():
     if tilt == 0:
         rise = 0
     i = 0
-    for _ in range(16):
+    clipped = 0
+    for _ in range(16 + sectors):
         i += 1
         ux = WorldX[i] - camX
         uy = WorldY[i] - camY
@@ -318,6 +390,29 @@ def project():
         if abs(X[i]) < 226 and abs(Y[i]) < 124:
             if X[i] < 226 - 40 * tilt or Y[i] < 8:
                 OnMap[i] = 1
+        if not i > ports and OnMap[i] == 0:
+            clipped = 1
+    if sectors > 0 and clipped == 1:
+        # Traffic updates do not change the order of airports on the rim.
+        if (
+            not edgePorts == ports
+            or not edgeCamX == camX
+            or not edgeCamY == camY
+            or not edgeZoom == magnify
+            or not edgeTilt == tilt
+            or not edgeYaw == yaw
+            or not edgePitch == elevation
+            or not edgeNotice == Motion[47]
+        ):
+            arrange_edges()
+        else:
+            i = 0
+            for _ in range(countof(Offscreen)):
+                i += 1
+                OnMap[Offscreen[i]] = 0
+    else:
+        edgePorts = 0
+        clear(Offscreen)
 
 
 def focus_alert():
@@ -334,6 +429,8 @@ def center_airport():
     prepare_move()
     goalX = WorldX[focus]
     goalY = WorldY[focus]
+    if goalZoom < 0.52:
+        goalZoom = 0.8
 
 
 def draw_route():
@@ -362,7 +459,9 @@ def draw_route():
     if abs(dotX) < 233 and abs(dotY) < 134:
         goto(dotX, dotY)
         wear("flight")
+        scale = 100 - 53 * distant
         stamp()
+        scale = 100
 
 
 def pick_line():
@@ -424,18 +523,140 @@ def draw_flight():
         wear("plane")
         turn(angle)
         goto(fx, fy)
+        scale = 100 - 36 * distant
         stamp()
+        scale = 100
+
+
+# Give the off-screen airports distinct, selectable positions even when the
+# entire network is in the same direction. Unwrap the chart boundary into
+# one loop. Distribute neighboring dots equally in both directions.
+def arrange_edges():
+    edgePorts = ports
+    edgeCamX = camX
+    edgeCamY = camY
+    edgeZoom = magnify
+    edgeTilt = tilt
+    edgeYaw = yaw
+    edgePitch = elevation
+    edgeNotice = Motion[47]
+    edgeBottom = 126 - 25 * Motion[47]
+    sideHeight = 126 + edgeBottom
+    edgeRight = 227 - 34 * tilt
+    topWidth = 227 + edgeRight
+    perimeter = topWidth + sideHeight * 2 + 454
+    clear(Offscreen)
+    clear(EdgeOrder)
+    # When dots are needed, separate them from gauges and pointer targets.
+    # At Fit the entire network can use the full chart.
+    margin = 28
+    if compact == 1:
+        margin = 25
+    if overview == 1:
+        margin = 18
+    i = 0
+    for _ in range(ports):
+        i += 1
+        if (
+            X[i] < margin - 227
+            or X[i] > edgeRight - margin
+            or Y[i] < margin - edgeBottom
+            or Y[i] > 126 - margin
+        ):
+            OnMap[i] = 0
+        if OnMap[i] == 0:
+            append(Offscreen, i)
+            append(EdgeOrder, 0)
+            directionX = abs(X[i]) / 227
+            if X[i] > 0 and Y[i] > 0:
+                directionX = X[i] / edgeRight
+            directionY = abs(Y[i]) / 126
+            if Y[i] < 0:
+                directionY = abs(Y[i]) / edgeBottom
+            if directionY > directionX:
+                if Y[i] > 0:
+                    EdgeAim[i] = 227 + X[i] / directionY
+                else:
+                    EdgeAim[i] = topWidth + sideHeight + 227 - X[i] / directionY
+            else:
+                if X[i] > 0:
+                    EdgeAim[i] = topWidth + 126 - Y[i] / directionX
+                else:
+                    EdgeAim[i] = perimeter - 126 + Y[i] / directionX
+    edgeCount = countof(Offscreen)
+    edgeIndex = 0
+    for _ in range(edgeCount):
+        edgeIndex += 1
+        i = Offscreen[edgeIndex]
+        edgeRank = 1
+        edgeOther = 0
+        for _ in range(edgeCount):
+            edgeOther += 1
+            j = Offscreen[edgeOther]
+            if EdgeAim[j] < EdgeAim[i] or (EdgeAim[j] == EdgeAim[i] and j < i):
+                edgeRank += 1
+        EdgeOrder[edgeRank] = i
+    # The second lap carries spacing through the top-left corner. Averaging
+    # both sweeps keeps isolated dots precisely on their original bearing.
+    forward = 0 - perimeter
+    backward = 2 * perimeter
+    for _ in range(2):
+        edgeIndex = 0
+        for _ in range(edgeCount):
+            edgeIndex += 1
+            i = EdgeOrder[edgeIndex]
+            j = EdgeOrder[edgeCount + 1 - edgeIndex]
+            forward += 18
+            backward += -18
+            if forward < EdgeAim[i]:
+                forward = EdgeAim[i]
+            if backward > EdgeAim[j]:
+                backward = EdgeAim[j]
+            Clockwise[i] = forward
+            Counterclockwise[j] = backward
+        forward = forward - perimeter
+        backward += perimeter
+    edgeIndex = 0
+    for _ in range(edgeCount):
+        edgeIndex += 1
+        i = Offscreen[edgeIndex]
+        distanceAround = ((Clockwise[i] + Counterclockwise[i]) / 2) % perimeter
+        if distanceAround < topWidth:
+            EdgePosX[i] = distanceAround - 227
+            EdgePosY[i] = 126
+        else:
+            if distanceAround < topWidth + sideHeight:
+                edgeY = 126 - (distanceAround - topWidth)
+                edgeX = edgeRight
+                if edgeY < 0:
+                    edgeX = edgeRight - edgeY * tilt
+                    if edgeX > 227:
+                        edgeX = 227
+                EdgePosX[i] = edgeX
+                EdgePosY[i] = edgeY
+            else:
+                if distanceAround < topWidth + sideHeight + 454:
+                    EdgePosX[i] = 227 - (distanceAround - topWidth - sideHeight)
+                    EdgePosY[i] = 0 - edgeBottom
+                else:
+                    EdgePosX[i] = -227
+                    EdgePosY[i] = 126 - (perimeter - distanceAround)
 
 
 def edge_position():
-    ratio = abs(X[i]) / 227
-    if abs(Y[i]) / 126 > ratio:
-        ratio = abs(Y[i]) / 126
-    edgeX = X[i] / ratio
-    edgeY = Y[i] / ratio
-    # Leave the floating tools clear without losing access to edge dots.
-    if tilt > 0 and edgeX > 193 and edgeY > 8:
-        edgeX = edgeX - (edgeX - 193) * tilt
+    if sectors > 0:
+        edgeX = EdgePosX[i]
+        edgeY = EdgePosY[i]
+    else:
+        ratio = abs(X[i]) / 227
+        if abs(Y[i]) / 126 > ratio:
+            ratio = abs(Y[i]) / 126
+        edgeX = X[i] / ratio
+        edgeY = Y[i] / ratio
+        if edgeY < -126 + 25 * Motion[47]:
+            edgeY = -126 + 25 * Motion[47]
+        if tilt > 0 and edgeX > 193 and edgeY > 8:
+            edgeX = edgeX - (edgeX - 193) * tilt
 
 
 def edge():
@@ -450,10 +671,10 @@ def edge():
     stamp()
 
 
-def pick_edge():
+def find_edge():
     # Use the drawn dot instead of the projected airport outside the map.
     focus = 0
-    if abs(mx) > 180 or abs(my) > 113:
+    if abs(mx) > 180 or abs(my) > 113 or my < -88:
         near = 12 * 12
         i = 0
         for _ in range(ports):
@@ -464,8 +685,22 @@ def pick_edge():
                 if gap < near:
                     near = gap
                     focus = i
+
+
+def pick_edge():
+    find_edge()
     if focus > 0:
         center_airport()
+
+
+def edge_label():
+    find_edge()
+    if focus > 0:
+        i = focus
+        edge_position()
+        goto(edgeX * 0.85, edgeY * 0.82)
+        wear(join("code", Site[i]))
+        stamp()
 
 
 def arc_height():
@@ -484,14 +719,14 @@ def segment_count():
 
 def sort_islands():
     # Panning translates every depth by the same amount. Only yaw and
-    # the region change the relative order of the sixteen islands.
+    # the chart change the relative order of the islands.
     sortedAt = yaw
     candidate = 0
-    for _ in range(16):
+    for _ in range(16 + sectors):
         candidate += 1
         rank = 1
         other = 0
-        for _ in range(16):
+        for _ in range(16 + sectors):
             other += 1
             if Depth[other] > Depth[candidate] or (
                 Depth[other] == Depth[candidate] and other < candidate
@@ -501,22 +736,34 @@ def sort_islands():
 
 
 def project_land():
-    # All islands stay in world space. The six sets of contour offsets can be
-    # shared and cached across frames, even when the view is being panned.
+    # Cache each contour once for the current orientation and zoom. Skip
+    # locked geography so the original chart pays no extra projection cost.
     cachedYaw = yaw
     cachedPitch = elevation
     cachedZoom = magnify
     clear(MapDX)
     clear(MapDY)
-    p = 0
-    for _ in range(countof(LandX)):
-        p += 1
-        append(MapDX, (LandX[p] * east - LandY[p] * north) * magnify)
-        append(
-            MapDY,
-            ((LandX[p] * north + LandY[p] * east) * foreshorten + LandZ[p] * rise)
-            * magnify,
-        )
+    clear(MapStart)
+    shape = 0
+    for _ in range(countof(IslandStart)):
+        shape += 1
+        append(MapStart, countof(MapDX))
+        if shape < 7 or Owned[shape - 6] > 0:
+            p = IslandStart[shape]
+            lastPoint = countof(LandX)
+            if shape < countof(IslandStart):
+                lastPoint = IslandStart[shape + 1]
+            for _ in range(lastPoint - p):
+                p += 1
+                append(MapDX, (LandX[p] * east - LandY[p] * north) * magnify)
+                append(
+                    MapDY,
+                    (
+                        (LandX[p] * north + LandY[p] * east) * foreshorten
+                        + LandZ[p] * rise
+                    )
+                    * magnify,
+                )
     brush = (
         4
         * magnify
@@ -539,14 +786,16 @@ def relief():
     ):
         project_land()
     k = 0
-    for _ in range(16):
+    for _ in range(16 + sectors):
         k += 1
         island = Order[k]
         baseX = X[island]
         baseY = Y[island]
         if abs(baseX) < 240 + 99 * magnify and abs(baseY) < 141 + 99 * magnify:
-            landform = (island + region) % 6
-            p = IslandStart[landform + 1]
+            landform = (Site[island] + region) % 6
+            if Site[island] > 16:
+                landform = Site[island] - 11
+            p = MapStart[landform + 1]
             run = landform * 11
             paint("#214359")
             draw_contour()
@@ -559,14 +808,26 @@ def relief():
             paint("#32586a")
             draw_contour()
             paint("#245264")
+            if landform > 5 and landform < 9:
+                paint("#29536e")
+            if landform > 10:
+                paint("#415c5b")
             fill_contour()
             paint("#386978")
             draw_contour()
             paint("#2d626d")
+            if landform > 5 and landform < 9:
+                paint("#39738b")
+            if landform > 10:
+                paint("#706f58")
             fill_contour()
             paint("#427b80")
             draw_contour()
             paint("#417e80")
+            if landform > 5 and landform < 9:
+                paint("#7dabc1")
+            if landform > 10:
+                paint("#b69e6c")
             fill_contour()
             paint("#579390")
             draw_contour()

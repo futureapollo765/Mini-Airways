@@ -38,8 +38,9 @@ def reset_motion():
     # 43..45 home actions, 46 message change, 47 notification row, 48 record.
     notice = -1
     previousTip = -1
-    # 49..64 are the visible queue fractions. 65 moves only the region card.
-    # 66 follows the current song in the playlist.
+    # 29 moves the region card and 30 follows the current song.
+    # 31..37 control the sector HUD, selection and actions.
+    # 49..72 hold the visible queue fractions.
     # 73..96 give each airport its own hover ring.
     for _ in range(96):
         append(Motion, 0)
@@ -115,6 +116,9 @@ def instrument_motion():
     channel = 13
     springGoal = compact * labels
     animate()
+    channel = 38
+    springGoal = overview
+    animate()
 
 
 def map_tools():
@@ -161,6 +165,8 @@ def map_tools():
 def hud_button():
     buttonID += 1
     channel = 13 + buttonID
+    if buttonID == 10:
+        channel = 31
     springGoal = 0
     if (
         mode == 1
@@ -207,15 +213,24 @@ def hud_controls():
     hud_button()
     goto(204, 160)
     hud_button()
-    halfWidth = 17
-    goto(32, -159)
+    halfWidth = 16
+    goto(22, -159)
     hud_button()
-    goto(70, -159)
+    goto(56, -159)
     hud_button()
-    halfWidth = 30
-    goto(122, -159)
+    halfWidth = 26
+    goto(100, -159)
     hud_button()
-    goto(191, -159)
+    halfWidth = 25
+    goto(212, -159)
+    hud_button()
+    halfWidth = 29
+    goto(157, -159)
+    channel = 37
+    springGoal = expansion
+    animate()
+    swap = springPos
+    alternate = "sectorsReady"
     hud_button()
 
 
@@ -289,6 +304,8 @@ def panel_motion():
         or mode == 15
         or mode == 17
         or mode == 18
+        or mode == 20
+        or mode == 22
         or (mode == 19 and musicFrom == 6)
         or (mode == 21 and not autoFrom == 13)
     ):

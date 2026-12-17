@@ -88,7 +88,7 @@ module.exports = async ({
   step(10);
   click(0, 48);
   tick();
-  assert(v.Motion[65] > 1 && v.Motion[65] < 6);
+  assert(v.Motion[29] > 1 && v.Motion[29] < 6);
   assert.equal(playing.id, 1);
   click(120, -104);
   step(3);

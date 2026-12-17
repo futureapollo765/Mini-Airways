@@ -102,7 +102,7 @@ def start():
 
 def spawn_targets():
     port = 0
-    for _ in range(16):
+    for _ in range(24):
         port += 1
         clone()
     port = 0
@@ -113,9 +113,9 @@ def born():
 
 def align_target():
     if mode==1 and not port>ports and OnMap[port]==1:
-        if not small == compact:
-            small = compact
-            native_size(100-small*28)
+        if not small == compact + overview:
+            small = compact + overview
+            native_size(100-compact*28-overview*23)
         native_goto(X[port],Y[port])
         if shown==0:
             show()

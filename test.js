@@ -151,14 +151,14 @@ async function run() {
     );
   frameChoices = null;
   for (let warm = 0; warm < 10; warm++) tick();
-  assert.equal(rt.targets.length, 19);
+  assert.equal(rt.targets.length, 27);
   console.log("OK first-load thumbnail and direct green-flag entry");
   const eq = (a, b, label = "") =>
     assert.equal(+a, +b, label + " expected " + b + " got " + a);
   const mode = (b) => eq(v.mode, b, "screen");
   const sum = (a) => a.reduce((x, y) => x + Number(y), 0);
   const network = () => {
-    let gates = Array(16).fill(0),
+    let gates = Array(24).fill(0),
       planes = 0;
     for (let i = 0; i < v.active; i++) {
       let a = +v.From[i],
@@ -172,13 +172,13 @@ async function run() {
         }
         if (+v.Partner[i]) eq(v.Partner[v.Partner[i] - 1], i + 1);
       }
-      eq(sum(v.Cargo.slice(i * 16, i * 16 + 16)), v.Load[i], "manifest");
+      eq(sum(v.Cargo.slice(i * 24, i * 24 + 24)), v.Load[i], "manifest");
       assert(+v.Load[i] <= +v.Seats[i]);
     }
     gates.forEach((count, i) => {
       eq(count, v.Gates[i], "gates");
       assert(count <= v.Limit[i]);
-      eq(v.Waiting[i], sum(v.Queue.slice(i * 16, i * 16 + 16)), "queue total");
+      eq(v.Waiting[i], sum(v.Queue.slice(i * 24, i * 24 + 24)), "queue total");
     });
     eq(v.links + sum(gates) / 2, v.total, "route permits");
     return planes;
@@ -279,7 +279,7 @@ async function run() {
   pickerFrame = null;
   click(-147, -9);
   eq(v.region, 1);
-  assert(v.Motion[64] > 0 && v.Motion[64] < 1 && v.slideStart < 0);
+  assert(v.Motion[28] > 0 && v.Motion[28] < 1 && v.slideStart < 0);
   step(10);
   click(-147, -9);
   eq(v.region, 8);
@@ -290,7 +290,7 @@ async function run() {
   v.reduced = 1;
   click(147, -9);
   eq(v.region, 2);
-  eq(v.Motion[64], 0);
+  eq(v.Motion[28], 0);
   v.reduced = 0;
   console.log("OK continuous menu flights and independent region picker");
   click(-69, -77);
@@ -307,6 +307,10 @@ async function run() {
   step(3);
   eq(t, v.elapsed);
   click(191, -159);
+  mode(5);
+  click(-120, -104);
+  mode(22);
+  click(120, -104);
   mode(5);
   click(120, -104);
   mode(18);
@@ -552,8 +556,8 @@ async function run() {
     v.IslandStart,
   ]);
   const sameMap = () => {
-    assert.equal(v.MapDX.length, v.LandX.length);
-    assert.equal(v.MapDY.length, v.LandY.length);
+    assert.equal(v.MapDX.length, +v.IslandStart[6]);
+    assert.equal(v.MapDY.length, +v.IslandStart[6]);
     const yaw = (+v.yaw * Math.PI) / 180,
       tilt = (+v.elevation * Math.PI) / 180;
     const c = Math.cos(yaw),
@@ -567,7 +571,7 @@ async function run() {
       closeTo(v.Y[i], (x * s + y * c) * v.magnify * f, "airport Y");
     }
     // Check every coastline and height layer in the actual projection cache.
-    v.LandX.forEach((x, p) => {
+    v.LandX.slice(0, v.IslandStart[6]).forEach((x, p) => {
       const y = +v.LandY[p],
         z = +v.LandZ[p];
       closeTo(v.MapDX[p], (x * c - y * s) * v.magnify, "land X");
@@ -797,7 +801,7 @@ async function run() {
     for (let j = 1; j <= 8; j++) link(j, (j % 8) + 1);
     eq(network(), 8);
     assert(
-      v.Next.every((x, j) => j % 16 >= 8 || j >= 128 || j % 17 === 0 || +x > 0),
+      v.Next.every((x, j) => j % 24 >= 8 || j >= 192 || j % 25 === 0 || +x > 0),
     );
     link(1, 3);
     link(1, 4);
@@ -900,7 +904,7 @@ async function run() {
     click(-107, 4);
     mode(15);
     const code = v.SaveCode[0];
-    assert(/^MA1-[0-9A-Z]+$/.test(code));
+    assert(/^MA[12]-[0-9A-Z]+$/.test(code));
     // Read the actual letter stamps a player sees, including the final
     // partial page, and compare them with the exported Scratch list.
     click(122, -104);
@@ -929,6 +933,11 @@ async function run() {
       "region",
       "score",
       "generated",
+      "sectors",
+      "Site",
+      "Owned",
+      "WorldX",
+      "WorldY",
       "fleet",
       "links",
       "seed",
@@ -1120,20 +1129,20 @@ async function run() {
   click(108, 160);
   tick();
   eq(v.Next[15], 2);
-  eq(v.Next[240], 15);
+  eq(v.Next[360], 15);
   console.log(
     "OK map drag, zoom, locate, all 16 airports and path independence",
   );
   await snapshot();
 
-  // The upper bound is 16 airports with 5 gates apiece, 40 links
+  // The original chart supports 16 airports with 5 gates apiece, 40 links
   // and two shuttles per link. Build a regular graph at that limit.
   reset();
   click(108, 160);
   v.ports = 16;
   v.links = v.total = 40;
   v.fleet = 80;
-  v.Limit.fill(5);
+  v.Limit.fill(5, 0, v.ports);
   click(56, 160);
   settle();
   for (let a = 1; a <= 16; a++) {
@@ -1226,7 +1235,7 @@ async function run() {
   }
   mode(1);
   eq(v.ports, 16);
-  assert(v.Gates.every((n) => n > 0));
+  assert(v.Gates.slice(0, v.ports).every((n) => n > 0));
   eq(network(), 19);
   assert(v.score >= 4000);
   console.log(
@@ -1292,9 +1301,31 @@ async function run() {
     eq,
     mode,
   });
+  await require("./test-sectors")({
+    vm,
+    v,
+    reset,
+    link,
+    network,
+    click,
+    mouse,
+    pos,
+    step,
+    tick,
+    settle,
+    until,
+    hasArt,
+    frameArt,
+    eq,
+    mode,
+    sum,
+    load,
+    snapshot,
+    example,
+  });
   vm.greenFlag();
   step(12);
-  eq(rt.targets.length, 19);
+  eq(rt.targets.length, 27);
   mode(10);
   console.log("OK green-flag cleanup");
   vm.stopAll();
