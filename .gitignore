@@ -5,3 +5,17 @@ __pycache__/
 *.log
 *.tmp
 *.local
+.npmrc
+.venv/
+.vscode/
+.idea/
+*.pem
+*.p12
+*.key
+*.sb3
+!/Mini Airways.sb3
+*.sprite3
+*.har
+*.zip
+SaveCode*.txt
+dist/

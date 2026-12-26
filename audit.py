@@ -12,26 +12,34 @@ import zipfile
 from pathlib import Path
 
 
+if not __debug__:
+    raise RuntimeError("Run the publication checks with Python assertions enabled")
+
+
 def scan(name, raw):
     patterns = [
-        rb"/Users/",
-        rb"/home/",
-        rb"[A-Za-z]:\\Users",
-        rb"@(?:gmail|outlook|icloud)\.",
+        # Allow links such as scratch.mit.edu/users/... in the credits.
+        rb"(?<![\w.-])/(?:Users|home|Volumes|private/(?:var|tmp))/",
+        rb"[A-Za-z]:[\\/]+Users[\\/]+",
+        rb"file://",
+        rb"@(?:gmail|outlook|icloud|hotmail|yahoo|protonmail)\.",
         rb"gh[pousr]_[A-Za-z0-9]{20,}",
         rb"github_pat_[A-Za-z0-9_]{20,}",
+        rb"https?://[^/\s:@]+:[^/\s]+@",
+        rb"(?i:sessionid|api[_-]?key|access[_-]?token|password)\s*[=:]\s*['\"]?[\w+-]{12,}",
         rb"-----BEGIN [A-Z ]*PRIVATE KEY",
         rb"sk-[a-zA-Z0-9_-]{28,}",
-        rb"AKIA[A-Z0-9]{16}",
+        rb"(?:AKIA|ASIA)[A-Z0-9]{16}",
     ]
     for p in patterns:
         if re.search(p, raw, re.I):
             raise ValueError(f"Review {name} for sensitive metadata")
 
 
-for path in Path(".").iterdir():
-    if path.is_file() and path.suffix != ".sb3" and path.name != "audit.py":
-        scan(path.name, path.read_bytes())
+for directory in (".", "tools", ".github/workflows"):
+    for path in Path(directory).glob("*"):
+        if path.is_file() and path.suffix != ".sb3" and path.name != "audit.py":
+            scan(path, path.read_bytes())
 for path in Path("docs").rglob("*"):
     if path.is_file():
         if path.suffix == ".png":
@@ -53,11 +61,19 @@ def audit(label):
         defaults[key] = [pt[axis] for i in range(len(thresholds)) for pt in layout(i)]
         assert len(defaults[key]) == 8 * 24
     with zipfile.ZipFile(label) as z:
+        assert not z.comment, "Unexpected ZIP comment"
+        for entry in z.infolist():
+            assert not entry.comment and not entry.extra, "Unexpected file metadata"
+            if entry.filename == "project.json":
+                assert entry.file_size < 5000000, "Scratch JSON size limit"
+            else:
+                assert re.fullmatch(r"[0-9a-f]{32}\.(png|mp3|wav)", entry.filename)
+                assert entry.file_size < 10000000, "Scratch asset size limit"
         assert z.testzip() is None
         raw = z.read("project.json")
-        scan(label, raw)
-        assert len(raw) < 5000000
         p = json.loads(raw)
+        scan(label, json.dumps(p, ensure_ascii=False).encode())
+        assert p["meta"]["agent"] == "Scratch", "Use the clean generator build"
         assert p["extensions"] == ["pen"]
         assert all(not m["visible"] and not m["value"] for m in p["monitors"])
         assert [t["name"] for t in p["targets"]] == [
@@ -107,7 +123,6 @@ def audit(label):
                 expected.add(filename)
                 content = z.read(filename)
                 largest = max(largest, len(content))
-                assert len(content) < 10000000
                 assert (
                     hashlib.md5(content).hexdigest()
                     == art["assetId"]

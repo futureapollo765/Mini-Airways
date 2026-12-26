@@ -1,8 +1,12 @@
 # Mini Airways
 
-Build a small island airline in Scratch 3. Draw your first route, keep the queues moving and decide which airport needs the next upgrade. This unofficial project takes inspiration from [Mini Airways](https://miniairways.co/play). The island charts, artwork, interface, chime and Scratch scripts are original. [HoliznaCC0](music/README.md) provides the background music.
+**[Play on Scratch](https://scratch.mit.edu/projects/1454394027/) · [Download the latest SB3](https://github.com/futureapollo765/Mini-Airways/releases/latest/download/Mini-Airways.sb3) · [Browse all versions](https://github.com/futureapollo765/Mini-Airways/releases)**
 
-**[Download Mini Airways.sb3](Mini%20Airways.sb3)** and open it with **File → Load from your computer** in the [Scratch editor](https://scratch.mit.edu/projects/editor/), or open the file in TurboWarp Desktop. Click the green flag, then **Start Game → New Game → Start network**. The game uses standard Scratch blocks and Pen. No build step is needed to play.
+Build an island airline in Scratch 3. Start with a single route, open new sectors and keep up to 24 airports moving. How many passengers can you deliver before a terminal overflows?
+
+**To play online**, click the green flag, then **Start Game → New Game → Start network**. Draw a route between the first two airports.
+
+**To play offline or edit a specific version**, find the version under [Releases](https://github.com/futureapollo765/Mini-Airways/releases) and choose **Assets → Mini-Airways.sb3**. Open it in Scratch or TurboWarp Desktop with **File → Load from your computer**. The project uses standard Scratch blocks and Pen. All six music tracks are included.
 
 | Before the green flag | Home |
 | --- | --- |
@@ -100,9 +104,17 @@ The three slots are shared across networks in this copy. The game saves when you
 
 **[Try the original week-eight save](docs/week-8.txt)** to explore a full home region with all eight expansions available. Copy its text into **Load Game**. It opens in 3D with 16 airports, 19 aircraft and 4,006 delivered passengers. Time is paused just before the next weekly supply. Check BAY and OAK before pressing Play.
 
+## Credits and permissions
+
+[Mini Airways on Scratch](https://scratch.mit.edu/projects/1454394027/) by [FutureApollo765](https://scratch.mit.edu/users/FutureApollo765/) is an unofficial project inspired by [Mini Airways](https://miniairways.co/play). The island charts, artwork, interface, chime and Scratch scripts are original.
+
+- The author's original material shared on Scratch is available under [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/). When sharing a remix, credit FutureApollo765, link the Scratch project and license, describe your changes and follow the share-alike terms.
+- [HoliznaCC0's music](music/README.md) is under CC0 1.0. The track list includes the sources and edits.
+- The generator, tests, documentation and unpublished additions have separate terms. Read the [repository license](LICENSE) before reusing them. A GitHub release does not by itself establish that a version was shared on Scratch.
+
 ## Rebuild and test
 
-The editor opens on the small **Airport input** sprite for a faster start. Select **Dispatch** for the game logic, Pen rendering and menu costumes. The repository includes both the editable SB3 and its generator. Rebuilding overwrites the SB3, so save any direct Scratch edits separately. Use Python 3.10 or later, a recent Node.js with npm and either Arial or Liberation Sans in regular and bold TTF files. Set `MA_FONT_DIR` if the generator cannot locate the fonts. The checked-in build uses Arial on macOS.
+The editor opens on the small **Airport input** sprite for a faster start. Select **Dispatch** for the game logic, Pen rendering and menu costumes. The repository includes both the [editable SB3](Mini%20Airways.sb3) and its generator. Rebuilding overwrites the SB3, so save any direct Scratch edits separately. Use Python 3.10 or later, Node.js 24 with npm, and either Arial or Liberation Sans in regular and bold TTF files. Set `MA_FONT_DIR` if the generator cannot locate the fonts. The checked-in build uses Arial on macOS.
 
 ```sh
 npm ci --ignore-scripts
@@ -120,3 +132,9 @@ npm test
 - `test-cloud.js` runs two independent players and passes scores through the Scratch cloud interface in memory. It checks both menus, ties, delayed updates and simultaneous records without contacting a public server.
 
 To run the same checks against a local TurboWarp VM checkout, set `TURBOWARP_VM` to its module path. Set `TW_COMPILE=0` to also test the interpreter. For publication, use the clean build from the generator so it starts with an empty record and contains no play session or pasted code.
+
+## Version history
+
+Starting with **v1.0.0**, each [release](https://github.com/futureapollo765/Mini-Airways/releases) includes an editable `Mini-Airways.sb3` and its `SHA256SUMS.txt` checksum. Keep a copy of your save code before switching versions. Earlier builds may not recognize features introduced later.
+
+When a push to `main` changes `Mini Airways.sb3`, the [release workflow](.github/workflows/release.yml) checks the committed file and runs the game tests before publishing the next patch version. Documentation edits leave the release history unchanged. Maintainers can retry from **Actions → Release Mini Airways → Run workflow** on `main`. The workflow skips an already released build and leaves older downloads intact.

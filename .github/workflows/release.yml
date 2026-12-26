@@ -1,0 +1,52 @@
+name: Release Mini Airways
+
+on:
+  push:
+    branches: [main]
+    paths: ["Mini Airways.sb3"]
+  workflow_dispatch:
+
+# Only the publish job can create a release. Keep rapid updates in order.
+permissions: {}
+concurrency:
+  group: mini-airways-releases
+  queue: max
+
+jobs:
+  check:
+    if: github.repository == 'futureapollo765/Mini-Airways' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install locked test dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check privacy, Scratch limits, gameplay and release numbering
+        run: |
+          python3 -m unittest discover -s tools
+          npm test
+          git diff --exit-code -- 'Mini Airways.sb3'
+
+  publish:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Release the exact project from the tested commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tools/release.py --publish

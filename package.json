@@ -10,5 +10,16 @@
     "@resvg/resvg-js": "2.6.2",
     "scratch-storage": "6.2.1",
     "scratch-vm": "5.0.300"
+  },
+  "overrides": {
+    "scratch-vm": {
+      "uuid": "11.1.1",
+      "htmlparser2": {
+        "domutils": "4.1.2"
+      },
+      "scratch-render": {
+        "hull.js": "npm:@turbowarp/ancient-hull.js@0.2.13"
+      }
+    }
   }
 }
