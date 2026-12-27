@@ -82,7 +82,7 @@ To compete together, play the same shared project on Scratch with cloud access. 
 | Syncing… / No data | The game is waiting for its first valid score. You can play offline. A late score appears automatically. |
 | PAX | Highest score received from the connected service in this session. |
 | saved | A previous record verified by the publisher is higher than the data received so far. |
-| local | A new record earned here. Scratch changes the local value immediately, so delivery is unconfirmed. |
+| local | This tab sent a new score or attempted a manual restore. Scratch changes the local value immediately, so delivery is unconfirmed. |
 
 The game uses one cloud variable, `☁ World best PAX`. Zero is the empty file value. The game waits for a positive whole number to remain stable for two seconds, then checks the latest value again before sending a new record. A tie, lower score, loaded total or missing update cannot start a submission. If two players set records at once, the player who earned the higher score can retry it once. Scratch accepts independent writes, so older clients and simultaneous submissions can still change the server value.
 
@@ -139,17 +139,20 @@ npm test
 - `codec.py` generates the MA1 and MA2 encoder and decoder. `checkpoints.py` manages three local snapshots. `test-checkpoints.js` exercises safe saves, slot rotation, paused edits, invalid codes and recovery after overflow. `build.py` compiles a limited Python syntax into editable Scratch blocks, generates the chime and packages the assets.
 - `audit.py` checks the archive, asset hashes and sizes, block references, starting state and common privacy risks. `test.js` runs the packaged game in Scratch VM, including transfers, overload, replay, timing, navigation, the camera transition, terrain alignment, disabled upgrades, save integrity and a 40-route stress case.
 - `test-cloud.js` runs independent players and passes scores through the Scratch cloud interface in memory. It checks the digits and labels on both menus, silent connections, delayed and invalid data, separate servers, saved records, ties and simultaneous records without contacting a public server.
+- `test-restore.js` runs the upload copy in Scratch VM. It clicks the publisher's recovery block and checks that delayed scores, invalid input, ties and repeated clicks cannot lower the record.
 
 To run the same checks against a local TurboWarp VM checkout, set `TURBOWARP_VM` to its module path. Set `TW_COMPILE=0` to also test the interpreter. For publication, use the clean build from the generator so it contains no play session or pasted code.
 
 ### Updating an existing Scratch leaderboard
 
-GitHub releases start empty. To preserve a verified high score when a later cloud write has lowered it, check the project's cloud history and run `python3 tools/scratch_upload.py --best N` with the highest verified passenger count in place of `N`. The tool audits the release and creates a separate SB3 in `dist/`. It changes only the local `publishedPax` value. The game displays this score as **saved** until the server catches up and blocks submissions at or below it. The snapshot cannot write to the server. Use it only for the project whose record you verified.
+GitHub releases start with an empty leaderboard. To preserve a verified high, check the project’s Scratch cloud history and run `python3 tools/scratch_upload.py --best N` with the highest verified passenger count in place of `N`. The tool audits the release and creates a separate SB3 in `dist/`. Use this file only for the project whose history you checked. Never transfer scores between Scratch and TurboWarp.
 
-1. In the existing project's Scratch editor, use **File → Load from your computer**, then **Save now**. Reopen the project in a fresh signed-in tab with cloud access.
-2. In **See inside → Stage → Variables**, click the `☁ World best PAX` reporter to inspect its value. A positive value allows submissions. Zero leaves them disabled, even if the project shows a saved record.
-3. If the cloud log has scores but fresh sessions always read zero, [Scratch community members suggest temporarily renaming the variable](https://scratch.mit.edu/discuss/topic/672133/). Rename it back to **World best PAX**, keeping the cloud symbol. Save and check again in a fresh tab. This workaround may help after importing an SB3.
-4. If the server needs a starting record, the project owner can use a standalone **set** block in the editor to restore a verified Scratch high. Check the current variable and the log immediately beforehand. Never lower a newer record or copy a score between services. Remove the temporary block and verify the record from another session.
+The upload copy displays the verified count as **saved** until the server catches up. Normal play can submit only a newly earned score above both the saved count and the highest score seen in the session. The green flag never submits the saved count.
+
+1. Open the existing project’s editor, use **File → Load from your computer**, then **Save now**. Reopen the project in a fresh signed-in tab with cloud access.
+2. Check the cloud history again. Under **See inside → Variables**, click the `☁ World best PAX` reporter to read the current score. If a higher record exists or the variable already matches the saved record, skip the restore.
+3. Only if the saved record still stands and the variable is lower, select **Airport input → Code** and click the yellow **broadcast [Restore record]** block once. Wait eight seconds. It checks for changes before sending the saved count and can send it only once per open copy. Avoid saving the running editor state over the clean upload.
+4. Open the same project in another signed-in tab and press the green flag. Confirm the record in the cloud log and look for **PAX** next to the score on Home. **Saved** or **local** alone cannot confirm a server update. If the server keeps returning zero, automatic submissions stay paused.
 
 ## Version history
 

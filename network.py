@@ -1670,7 +1670,46 @@ def directory():
             index += 1
 
 
-def world_record():
+def on_restore_record():
+    # Only the publisher's upload has a detached editor button. No game
+    # script broadcasts this message. Never take the value from a player.
+    read_world_record()
+    if (
+        publishedPax > 0 and publishedPax < 10000000
+        and publishedPax == floor(publishedPax)
+        and restoreSent == 0 and worldRecord < publishedPax
+        and (mode == 0 or mode == 10)
+    ):
+        restoreBase = worldPax
+        if (
+            length(restoreBase) < 8 and not restoreBase < 0
+            and restoreBase < publishedPax
+            and join("#", restoreBase) == join("#", floor(restoreBase))
+        ):
+            # Cancel if the feed changes even briefly while we wait.
+            restoreStable = 1
+            for _ in range(30):
+                rest(0.1)
+                read_world_record()
+                if not join("#", worldPax) == join("#", restoreBase):
+                    restoreStable = 0
+            if (
+                restoreStable == 1 and restoreSent == 0
+                and (mode == 0 or mode == 10)
+                and worldRecord < publishedPax and earnedBest < publishedPax
+                and join("#", worldPax) == join("#", restoreBase)
+                and worldPax < publishedPax
+            ):
+                restoreSent = 1
+                recordHere = 1
+                retryRecord = 0
+                worldRecord = publishedPax
+                lastSubmission = clock
+                worldPax = publishedPax
+                still = 0
+
+
+def read_world_record():
     # Zero is the file's unsynchronised placeholder, never permission to
     # overwrite an unknown server record. A timeout cannot establish sync.
     # The prefix forces a text comparison (reject e.g. "1e3" or " 42").
@@ -1688,10 +1727,16 @@ def world_record():
         retryRecord = 0
         Motion[48] = 1
         still = 0
+
+
+def world_record():
+    read_world_record()
     # Read immediately, but allow an initial burst of out-of-order updates to
     # settle. Never submit a saved floor, a spectator's score or a tied score.
     if (
         cloudSample > 0
+        # A local editor restore is not evidence of a live connection.
+        and not (restoreSent == 1 and cloudSample == publishedPax)
         and clock - cloudSince > 2
         and earnedBest > publishedPax
         and earnedBest > cloudSample

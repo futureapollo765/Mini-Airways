@@ -112,6 +112,9 @@ def audit(label):
         assert stage["variables"][cloud_id] == [cloud_name, 0, True]
         assert dispatch["variables"]["VpublishedPax"] == ["publishedPax", 0]
         writes = []
+        restore_key = "msg_restore_record"
+        assert stage["broadcasts"][restore_key] == "Restore record"
+        restore_hats = []
         for target in p["targets"]:
             for key, var in target["variables"].items():
                 if key == cloud_id:
@@ -159,9 +162,13 @@ def audit(label):
                 if b["opcode"] == "event_broadcast":
                     kind, name, key = b["inputs"]["BROADCAST_INPUT"][1]
                     assert kind == 11 and stage["broadcasts"][key] == name
+                    assert key != restore_key, "No automatic record restoration"
                 if b["opcode"] == "event_whenbroadcastreceived":
                     name, key = b["fields"]["BROADCAST_OPTION"]
                     assert stage["broadcasts"][key] == name
+                    if key == restore_key:
+                        assert target is dispatch
+                        restore_hats.append(b)
                 if b["opcode"] == "procedures_call":
                     assert b["mutation"]["proccode"] in definitions
                 variable = b["fields"].get("VARIABLE", ["", ""])[1]
@@ -169,7 +176,10 @@ def audit(label):
                 if variable == cloud_id:
                     assert b["fields"]["VARIABLE"][0] == cloud_name
                     assert target is dispatch and b["opcode"] == "data_setvariableto"
-                    writes.append(b["inputs"]["VALUE"][1])
+                    root = b
+                    while root["parent"]:
+                        root = blocks[root["parent"]]
+                    writes.append((root, b["inputs"]["VALUE"][1]))
             roots = [k for k, v in blocks.items() if v["topLevel"]]
             seen = set()
 
@@ -201,8 +211,14 @@ def audit(label):
             for k in roots:
                 visit(k, None)
             assert len(seen) == len(blocks)
-        # Only a numeric high score may leave the project, never a save code.
-        assert writes == [[12, "earnedBest", "VearnedBest"]]
+        # The editor-only receiver and normal play may each write one score.
+        assert len(restore_hats) == 1 and len(writes) == 2
+        assert [v for root, v in writes if root is restore_hats[0]] == [
+            [12, "publishedPax", "VpublishedPax"]
+        ]
+        assert [v for root, v in writes if root is not restore_hats[0]] == [
+            [12, "earnedBest", "VearnedBest"]
+        ]
         assert expected == set(z.namelist()) and len(expected) == len(z.namelist())
         print(
             label,

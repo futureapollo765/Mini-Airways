@@ -10,7 +10,7 @@ from scratch_upload import prepare
 class ScratchUploadTests(unittest.TestCase):
     source = Path(__file__).resolve().parents[1] / "Mini Airways.sb3"
 
-    def test_snapshot_is_only_difference(self):
+    def test_only_snapshot_and_detached_editor_action_change(self):
         with TemporaryDirectory() as directory:
             output = Path(directory) / "upload.sb3"
             prepare(self.source, output, 582)
@@ -23,7 +23,24 @@ class ScratchUploadTests(unittest.TestCase):
                 record = expected["targets"][2]["variables"]["VpublishedPax"]
                 self.assertEqual(record, ["publishedPax", 0])
                 record[1] = 582
-                self.assertEqual(json.loads(upload.read("project.json")), expected)
+                actual = json.loads(upload.read("project.json"))
+                for block in expected["targets"][1]["blocks"].values():
+                    if block.get("topLevel"):
+                        block["y"] += 300
+                sensor = actual["targets"][1]
+                button = sensor["blocks"].pop("restoreButton")
+                self.assertEqual(button["opcode"], "event_broadcast")
+                self.assertEqual(
+                    button["inputs"],
+                    {"BROADCAST_INPUT": [1, [11, "Restore record", "msg_restore_record"]]},
+                )
+                self.assertTrue(button["topLevel"])
+                self.assertEqual((button["x"], button["y"]), (45, 45))
+                self.assertIsNone(button["parent"])
+                self.assertIsNone(button["next"])
+                note = sensor["comments"].pop("restoreNote")
+                self.assertIn("582 PAX", note["text"])
+                self.assertEqual(actual, expected)
             with self.assertRaises(FileExistsError):
                 prepare(self.source, output, 600)
             with self.assertRaises(ValueError):

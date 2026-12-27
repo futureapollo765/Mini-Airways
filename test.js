@@ -1361,6 +1361,7 @@ async function run() {
     example,
   });
   await require("./test-cloud")(VM, project);
+  await require("./test-restore")(VM, project);
 }
 run()
   .then(() => process.exit(0))
