@@ -143,7 +143,7 @@ async function run() {
     "action1",
     "action2",
     "records",
-    "noRecord",
+    "syncRecord",
   ])
     assert(
       frameChoices.some(([name]) => name === expected),

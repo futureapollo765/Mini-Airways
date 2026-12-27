@@ -110,6 +110,7 @@ def audit(label):
         cloud_id = "VworldPax"
         cloud_name = "☁ World best PAX"
         assert stage["variables"][cloud_id] == [cloud_name, 0, True]
+        assert dispatch["variables"]["VpublishedPax"] == ["publishedPax", 0]
         writes = []
         for target in p["targets"]:
             for key, var in target["variables"].items():
@@ -163,7 +164,9 @@ def audit(label):
                     assert stage["broadcasts"][key] == name
                 if b["opcode"] == "procedures_call":
                     assert b["mutation"]["proccode"] in definitions
-                if b["fields"].get("VARIABLE", ["", ""])[1] == cloud_id:
+                variable = b["fields"].get("VARIABLE", ["", ""])[1]
+                assert variable != "VpublishedPax", "The publisher's record is read-only"
+                if variable == cloud_id:
                     assert b["fields"]["VARIABLE"][0] == cloud_name
                     assert target is dispatch and b["opcode"] == "data_setvariableto"
                     writes.append(b["inputs"]["VALUE"][1])

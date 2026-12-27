@@ -536,7 +536,9 @@ save(
 )
 save("paxUnit", 28, 16, txt(0, 0, "PAX", 10, dim))
 save("localUnit", 28, 16, txt(0, 0, "local", 10, dim))
-save("noRecord", 20, 16, txt(0, 0, "—", 13, dim))
+save("savedUnit", 30, 16, txt(0, 0, "saved", 9, dim))
+save("syncRecord", 84, 16, txt(0, 0, "Syncing…", 11, dim))
+save("noRecord", 84, 16, txt(0, 0, "No data", 11, dim))
 s = modal("Logbook", "")
 for i in range(3):
     s += txt(i * 110 - 110, 25, ["1st", "2nd", "3rd"][i], 11, dim)

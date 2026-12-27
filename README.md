@@ -75,9 +75,18 @@ Open **Settings → Music** at home or **Menu → Music** during a run. The play
 
 Home and **Start Game → New Game → Logbook** show the most passengers delivered in one continuous run. A passenger counts once, on arrival at their final destination. If you load a save, the world record counts only deliveries you make after loading. **Your best** keeps the full passenger total from your session or save. The Logbook also shows your top three completed runs and six milestones.
 
-The game works offline. A dash means no world score is available yet. **Local** marks a record set in this copy. Scratch updates the value locally even when the server is unavailable, so this label makes no claim that a score synced. To compete together, play the same shared project on Scratch with cloud access. [TurboWarp uses its own cloud service](https://docs.turbowarp.org/cloud-variables).
+To compete together, play the same shared project on Scratch with cloud access. [TurboWarp uses its own cloud service](https://docs.turbowarp.org/cloud-variables). Home and Logbook use the same labels.
 
-The only cloud variable is `☁ World best PAX`. The game sends a whole passenger count when you beat the record. It never reads usernames or sends save codes. [Scratch's public cloud log](https://scratch.mit.edu/discuss/topic/3110/) can associate updates with your Scratch username. The game checks for a higher score before writing and retries once if a lower score arrives late. Scratch cloud scores are community records and can be changed by other clients.
+| World best | Meaning |
+| --- | --- |
+| Syncing… / No data | The game is waiting for its first valid score. You can play offline. A late score appears automatically. |
+| PAX | Highest score received from the connected service in this session. |
+| saved | A previous record verified by the publisher is higher than the data received so far. |
+| local | A new record earned here. Scratch changes the local value immediately, so delivery is unconfirmed. |
+
+The game uses one cloud variable, `☁ World best PAX`. Zero is the empty file value. The game waits for a positive whole number to remain stable for two seconds, then checks the latest value again before sending a new record. A tie, lower score, loaded total or missing update cannot start a submission. If two players set records at once, the player who earned the higher score can retry it once. Scratch accepts independent writes, so older clients and simultaneous submissions can still change the server value.
+
+Only the passenger count leaves the game. The game never reads usernames or sends save codes. [Scratch’s public cloud log](https://scratch.mit.edu/cloudmonitor/1454394027/) can associate updates with your Scratch username.
 
 ## Save and resume
 
@@ -129,9 +138,18 @@ npm test
 - `sectors.py` maps stable network IDs to physical sites. `test-sectors.js` checks unlocks, the projection cache, edge selection, 24-airport recovery, the third route page and 120 aircraft on 60 links.
 - `codec.py` generates the MA1 and MA2 encoder and decoder. `checkpoints.py` manages three local snapshots. `test-checkpoints.js` exercises safe saves, slot rotation, paused edits, invalid codes and recovery after overflow. `build.py` compiles a limited Python syntax into editable Scratch blocks, generates the chime and packages the assets.
 - `audit.py` checks the archive, asset hashes and sizes, block references, starting state and common privacy risks. `test.js` runs the packaged game in Scratch VM, including transfers, overload, replay, timing, navigation, the camera transition, terrain alignment, disabled upgrades, save integrity and a 40-route stress case.
-- `test-cloud.js` runs two independent players and passes scores through the Scratch cloud interface in memory. It checks both menus, ties, delayed updates and simultaneous records without contacting a public server.
+- `test-cloud.js` runs independent players and passes scores through the Scratch cloud interface in memory. It checks the digits and labels on both menus, silent connections, delayed and invalid data, separate servers, saved records, ties and simultaneous records without contacting a public server.
 
-To run the same checks against a local TurboWarp VM checkout, set `TURBOWARP_VM` to its module path. Set `TW_COMPILE=0` to also test the interpreter. For publication, use the clean build from the generator so it starts with an empty record and contains no play session or pasted code.
+To run the same checks against a local TurboWarp VM checkout, set `TURBOWARP_VM` to its module path. Set `TW_COMPILE=0` to also test the interpreter. For publication, use the clean build from the generator so it contains no play session or pasted code.
+
+### Updating an existing Scratch leaderboard
+
+GitHub releases start empty. To preserve a verified high score when a later cloud write has lowered it, check the project's cloud history and run `python3 tools/scratch_upload.py --best N` with the highest verified passenger count in place of `N`. The tool audits the release and creates a separate SB3 in `dist/`. It changes only the local `publishedPax` value. The game displays this score as **saved** until the server catches up and blocks submissions at or below it. The snapshot cannot write to the server. Use it only for the project whose record you verified.
+
+1. In the existing project's Scratch editor, use **File → Load from your computer**, then **Save now**. Reopen the project in a fresh signed-in tab with cloud access.
+2. In **See inside → Stage → Variables**, click the `☁ World best PAX` reporter to inspect its value. A positive value allows submissions. Zero leaves them disabled, even if the project shows a saved record.
+3. If the cloud log has scores but fresh sessions always read zero, [Scratch community members suggest temporarily renaming the variable](https://scratch.mit.edu/discuss/topic/672133/). Rename it back to **World best PAX**, keeping the cloud symbol. Save and check again in a fresh tab. This workaround may help after importing an SB3.
+4. If the server needs a starting record, the project owner can use a standalone **set** block in the editor to restore a verified Scratch high. Check the current variable and the log immediately beforehand. Never lower a newer record or copy a score between services. Remove the temporary block and verify the record from another session.
 
 ## Version history
 

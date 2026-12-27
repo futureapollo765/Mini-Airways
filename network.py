@@ -19,10 +19,13 @@ def start():
     pulse = 0
     career = 0
     best = 0
-    # Never initialize the cloud variable from a green flag or a save code.
-    # Retain the largest value seen and its origin across restarts.
+    # Never initialize the cloud from a green flag or a save. Retain this
+    # session's high-water mark, but recheck the feed before any new writes.
     earnedBest = 0
     retryRecord = 0
+    cloudSample = 0
+    cloudSince = clock
+    cloudStarted = clock
     lastSubmission = clock - 8
     High = 0
     second = 0
@@ -1668,33 +1671,51 @@ def directory():
 
 
 def world_record():
-    # A cloud update may arrive on any screen, including after the flag.
-    # The seven-digit display accepts whole passenger counts only.
-    if worldPax > worldRecord and worldPax < 10000000 and worldPax == floor(worldPax):
-        worldRecord = floor(worldPax)
+    # Zero is the file's unsynchronised placeholder, never permission to
+    # overwrite an unknown server record. A timeout cannot establish sync.
+    # The prefix forces a text comparison (reject e.g. "1e3" or " 42").
+    samplePax = 0
+    if length(worldPax) < 8 and worldPax > 0 and worldPax < 10000000:
+        if join("#", worldPax) == join("#", floor(worldPax)):
+            samplePax = floor(worldPax)
+    if not samplePax == cloudSample:
+        cloudSample = samplePax
+        cloudSince = clock
+        still = 0
+    if cloudSample > worldRecord:
+        worldRecord = cloudSample
         recordHere = 0
         retryRecord = 0
         Motion[48] = 1
         still = 0
-    # Coalesce landings. After pausing or finishing, flush the last gain.
-    # If two players set a record concurrently, only the player who earned
-    # the higher score retries it, once. Spectators never write anything.
-    if earnedBest > worldRecord or (
-        retryRecord == 1 and earnedBest == worldRecord and worldPax < worldRecord
+    # Read immediately, but allow an initial burst of out-of-order updates to
+    # settle. Never submit a saved floor, a spectator's score or a tied score.
+    if (
+        cloudSample > 0
+        and clock - cloudSince > 2
+        and earnedBest > publishedPax
+        and earnedBest > cloudSample
+        and earnedBest < 10000000
     ):
-        if clock - lastSubmission > 10 or (
-            (mode == 6 or mode == 7 or mode == 10) and clock - lastSubmission > 1
+        if earnedBest > worldRecord or (
+            recordHere == 1 and retryRecord == 1 and earnedBest == worldRecord
         ):
-            if earnedBest > worldPax and earnedBest < 10000000:
-                retryRecord = 0
-                if earnedBest > worldRecord:
-                    retryRecord = 1
-                worldPax = earnedBest
-                worldRecord = earnedBest
-                recordHere = 1
-                lastSubmission = clock
-                Motion[48] = 1
-                still = 0
+            # Coalesce landings. Only the player who earned a record may
+            # retry it once after a conflicting lower write from another tab.
+            if clock - lastSubmission > 10 or (
+                (mode == 6 or mode == 7 or mode == 10) and clock - lastSubmission > 1
+            ):
+                if cloudSample == worldPax and earnedBest > worldPax:
+                    retryRecord = 0
+                    if earnedBest > worldRecord:
+                        retryRecord = 1
+                    worldPax = earnedBest
+                    worldRecord = earnedBest
+                    cloudSample = earnedBest
+                    recordHere = 1
+                    lastSubmission = clock
+                    Motion[48] = 1
+                    still = 0
 
 
 def record():
@@ -1871,23 +1892,30 @@ def show_records():
     stamp()
     py = recordY - 10
     px = -55
-    if worldRecord > 0:
+    if worldRecord > 0 or publishedPax > 0:
         channel = 48
         springGoal = 0
         animate()
         scale = 100 + 6 * springPos
         value = worldRecord
-        # Scratch changes the local value even without a cloud connection.
-        # Distinguish this copy's submission from a received record.
-        if recordHere == 1:
-            wear("localUnit")
+        # A published snapshot is display-only. Keep it separate from the
+        # connected server, which may be Scratch or TurboWarp.
+        if publishedPax > worldRecord:
+            value = publishedPax
+            wear("savedUnit")
         else:
-            wear("paxUnit")
+            if recordHere == 1:
+                wear("localUnit")
+            else:
+                wear("paxUnit")
         record_value()
         scale = 100
     else:
         goto(px, py)
-        wear("noRecord")
+        if clock - cloudStarted < 4:
+            wear("syncRecord")
+        else:
+            wear("noRecord")
         stamp()
     px = 55
     value = best
